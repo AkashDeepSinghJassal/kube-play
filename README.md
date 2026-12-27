@@ -26,7 +26,7 @@ When you are done, `./kp cluster down` stops the cluster and `./kp cluster delet
 ## What you get
 
 **Two exam simulations.** 20 questions and 120 minutes each, with a countdown, flags for review, and no hints or
-grading until you submit. Simulation 1 covers the core topics, Simulation 2 is harder. There is also a 40-minute RBAC drill.
+grading until you submit. Simulation 1 covers the core topics, Simulation 2 is harder.
 
 ![A timed exam with the terminal under the question](docs/images/exam.png)
 

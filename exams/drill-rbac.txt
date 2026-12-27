@@ -1,7 +1,0 @@
-# title: RBAC drill (ServiceAccounts, Roles, RoleBindings)
-# minutes: 40
-b17
-b18
-b19
-b20
-a12

@@ -41,7 +41,7 @@ and a dashboard. Read `references/authoring.md` before writing any question.
 1. Run `./kp stats` (or read `data/attempts.jsonl`). Topics are sorted weakest first. Each topic lists its failing checks, first-try failures, and attempts that used hints or the solution.
 2. Read the failed check names. They say *what* went wrong. Examples: "PVC bound to PV" fails → storageClassName pitfalls; "egress to api allowed" fails → NetworkPolicy ports after Service DNAT.
 3. Generate 3–5 new `dNN` questions that hit the same concept from a different angle: a new scenario, a twist, and a troubleshooting variant. Also add one easy warm-up for the weakest topic.
-4. Selftest them, then add `exams/drill-<date>.txt` with those ids and tell the user which concepts each drill targets.
+4. Selftest them, then tell the user their ids (they appear in Bank and Practice; do not add an exam set for them) and which concepts each drill targets.
 
 ## Workflow C: review an attempt with the user
 Run `./kp check <id>`, or read the last attempt for that id in `data/attempts.jsonl`. Explain each failed check: what the

@@ -28,7 +28,6 @@ labelled `kube-play/question=<id>`. Files the task asks you to write go under `c
 |-----|-----------|------|---------|
 | `exams/sim-1.txt` | 20 of q01-q25 | 120 min | Core CKAD topics: namespaces, Helm, Jobs, multi-container pods, probes, Deployments and rollouts, Services, NetworkPolicy, ConfigMaps and Secrets, SecurityContext, ServiceAccounts, resources, storage, logging, image build and registry |
 | `exams/sim-2.txt` | a01-a20 | 120 min | Harder set built from the CKAD curriculum and kubernetes.io docs: canary and blue/green, Kustomize, Helm upgrade and rollback, API deprecations, debugging, startup probes, RBAC, Pod Security Admission, projected volumes, LimitRange and ResourceQuota, CRDs, Ingress, multi-policy NetworkPolicy  |
-| `exams/drill-rbac.txt` | b17-b20, a12 | 40 min | ServiceAccounts, Roles, RoleBindings and ClusterRoles, from basic to hard |
 
 Run a whole set timed from the dashboard's **Exam** view.
 
