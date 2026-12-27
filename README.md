@@ -5,75 +5,115 @@ grading, and two timed exam simulations. Free, local, no cloud account.
 
 ![Solving a question in kube-play](docs/images/demo.gif)
 
-*Finding and fixing a broken Service in 30 seconds ([sharper video](docs/images/demo.mp4)).*
+## Contents
 
-## Run it
+- [Features](#features)
+- [Install](#install): [macOS](#macos), [Linux](#linux), [Windows](#windows)
+- [Use it](#use-it)
+- [How it works](#how-it-works)
+- [More documentation](#more-documentation)
+- [Contributing](#contributing)
 
-You need Docker (running, with about 4 GB of memory), git, Python 3.10+, kind, kubectl and Helm.
-On a Mac with Homebrew:
+## Features
+
+- **Two exam simulations:** 20 questions in 120 minutes each, with a report for every exam.
+- **Question bank:** all five CKAD domains, with filters for domain, topic, level and status.
+- **Real grading:** the result is checked in the cluster, so any correct way counts.
+- **Terminal in the browser:** your own shell, or a clean, exam-like Linux machine.
+- **Progress:** best score per question and your weakest topics first. It stays on your computer.
+
+[See every feature with screenshots](docs/features.md)
+
+## Install
+
+You need Docker (with about 4 GB of memory), git, Python 3.10+, kind, kubectl and Helm.
+
+### macOS
+
+Install [Docker Desktop](https://docs.docker.com/desktop/setup/install/mac-install/) and start it. Then, with
+[Homebrew](https://brew.sh):
 
 ```bash
 brew install git python kind kubectl helm
+```
+
+### Linux
+
+Install [Docker Engine](https://docs.docker.com/engine/install/) and
+[allow your user to run it](https://docs.docker.com/engine/install/linux-postinstall/). Then, on Debian or Ubuntu:
+
+```bash
+sudo apt-get update && sudo apt-get install -y git python3 curl ca-certificates openssl
+ARCH=$(dpkg --print-architecture)
+curl -fsSLo kind "https://github.com/kubernetes-sigs/kind/releases/latest/download/kind-linux-$ARCH"
+curl -fsSLo kubectl "https://dl.k8s.io/release/$(curl -fsSL https://dl.k8s.io/release/stable.txt)/bin/linux/$ARCH/kubectl"
+sudo install -m 755 kind kubectl /usr/local/bin/ && rm kind kubectl
+curl -fsSL https://raw.githubusercontent.com/helm/helm/main/scripts/get-helm-4 | bash
+```
+
+### Windows
+
+kube-play runs inside WSL 2 (Linux on Windows).
+
+1. In PowerShell as administrator, run `wsl --install -d Ubuntu`, then restart if asked.
+2. Install [Docker Desktop](https://docs.docker.com/desktop/setup/install/windows-install/) and turn on
+   Settings > Resources > WSL integration for Ubuntu.
+3. Open Ubuntu and run the commands from [Linux](#linux), without installing Docker Engine. Do everything below in
+   Ubuntu too.
+
+### Start
+
+The same on every system:
+
+```bash
 git clone https://github.com/AkashDeepSinghJassal/kube-play.git
 cd kube-play
 ./kp cluster up      # creates the cluster; the first time takes a few minutes
 ./kp dashboard       # then open http://127.0.0.1:8800
 ```
 
-Pick a question, click **Set up**, solve it in the terminal, click **Submit for grading**.
-When you are done, `./kp cluster down` stops the cluster and `./kp cluster delete` removes it.
+Something not working? See [installation help](docs/install.md).
 
-## What you get
+## Use it
 
-**Two exam simulations.** 20 questions and 120 minutes each, with a countdown, flags for review, and no hints or
-grading until you submit. Simulation 1 covers the core topics, Simulation 2 is harder.
+1. Pick a question in **Bank**, or start a simulation in **Exam**.
+2. Click **Set up**. kube-play creates the starting situation in the cluster.
+3. Solve it in the terminal next to the task.
+4. Click **Submit for grading** and see which checks passed.
 
-![A timed exam with the terminal under the question](docs/images/exam.png)
+```bash
+./kp cluster down      # stop the cluster; "./kp cluster up" starts it again
+./kp cluster delete    # remove it
+```
 
-**A report after every exam.** Your score against a 66% pass line, your weakest domains and, for each question, what
-failed, what you changed and the reference solution.
+Questions also work from the command line: `./kp list`, `./kp setup q18`, `./kp check q18`.
 
-![The report after an exam](docs/images/report.png)
+## How it works
 
-**A question bank.** All five CKAD domains, with filters for domain, topic, difficulty and status, or a random pick.
-
-![The question bank](docs/images/bank.png)
-
-**Real grading.** kube-play checks what you built in the cluster, so any correct way counts, and you get points for the
-parts that work. Hints and solutions are there when you need them.
-
-**A terminal next to every question.** Dock it on any side and choose the type:
-
-| Type | What it is |
+| Folder | What is in it |
 |---|---|
-| Your own shell (default) | Your aliases and settings, for example zsh on a Mac |
-| Linux bash (exam) | A clean, exam-like Linux machine with the `k` alias, vim, and Ctrl+Shift+C / Ctrl+Shift+V to copy and paste |
+| `kp`, `engine/` | Command line, grading and the dashboard (Python standard library and one HTML page) |
+| `questions/` | One folder per question: task, setup script, checks and solution |
+| `exams/` | The two simulations, as lists of question ids |
+| `cluster/`, `charts/` | The kind cluster, the Linux terminal image and the Helm charts used in questions |
+| `course/`, `data/` | Your answers and your scores. Created on your computer and never committed |
 
-The Linux terminal needs host networking. In Docker Desktop 4.34 or later, sign in and turn on
-Settings > Resources > Network > Enable host networking.
+## More documentation
 
-**Progress.** Your best score per question, your weakest topics first, and your exam history.
+| Document | Read it for |
+|---|---|
+| [Features](docs/features.md) | Screenshots of the exam, reports, question bank and progress |
+| [Installation help](docs/install.md) | Ports, the Linux terminal, common problems, uninstalling |
+| [Reference](docs/reference.md) | All commands, dashboard details and the question format |
+| [Writing questions](.claude/skills/ckad-trainer/references/authoring.md) | Rules for adding your own questions |
 
-![Progress by domain and topic](docs/images/progress.png)
+## Contributing
 
-**Small helpers.** Click a name in a task to copy it, save questions for later, keep notes, and use the Cluster page to
-see memory use and clean up.
+Issues and pull requests are welcome. For a new question, run `./kp selftest <id>` first: it proves that the checks fail
+before the solution and pass after it.
 
-**Make your own questions.** With [Claude Code](https://claude.com/claude-code), the included `ckad-trainer` skill
-writes new questions, tests them and drills your weak topics.
-
-## Your progress stays yours
-
-Everyone starts from zero. Your answers (`course/`) and your scores (`data/`) stay on your computer: git ignores both
-folders, and an automatic check fails if they are ever committed.
-
-## Good to know
-
-- The ports 5001, 8800, 8879, 30180 and 30280 must be free.
-- The dashboard only listens on your own computer. Its terminal is a real shell, so treat it like one.
-- Tested on macOS with Docker Desktop. Linux and Windows (WSL 2) are untested, so reports are welcome.
-- Everything also works from the command line: `./kp list`, `./kp setup q18`, `./kp check q18`.
-  See the [reference](docs/reference.md) for all commands, the question format and the details.
+kube-play is developed and tested on macOS. The Linux and Windows steps have not been tested from start to finish yet, so
+please [open an issue](https://github.com/AkashDeepSinghJassal/kube-play/issues) and tell us how it went.
 
 ## License
 

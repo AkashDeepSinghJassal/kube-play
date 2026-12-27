@@ -19,7 +19,9 @@ if [ "$(docker inspect -f '{{.State.Running}}' $REG_NAME 2>/dev/null || true)" !
 fi
 
 # 2. cluster
-if ! kind get clusters 2>/dev/null | grep -qx "$NAME"; then
+# read the whole list first: with pipefail, "kind | grep -q" can fail although the cluster exists
+CLUSTERS=$(kind get clusters 2>/dev/null || true)
+if ! grep -qx "$NAME" <<<"$CLUSTERS"; then
   kind create cluster --name "$NAME" --image "$NODE_IMAGE" --config cluster/kind-config.yaml --wait 120s
 else
   echo "cluster $NAME already exists"
