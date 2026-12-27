@@ -1,0 +1,6 @@
+# images used by questions (preloaded into kind nodes)
+nginx:1.27-alpine
+nginx:1.26-alpine
+busybox:1.36
+httpd:2.4-alpine
+alpine:3.20

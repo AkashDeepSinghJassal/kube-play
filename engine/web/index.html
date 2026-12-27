@@ -1,0 +1,952 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="kp-term-token" content="__KP_TERM_TOKEN__">
+<title>kube-play</title>
+<link rel="stylesheet" href="/vendor/xterm.css">
+<style>
+:root{--bg:#0d1117;--panel:#151b23;--panel2:#1b232d;--line:#2a3441;--fg:#d5dde6;--dim:#8493a5;--accent:#4cc2ff;--ok:#3fb950;--bad:#f85149;--warn:#d29922;--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;height:100vh;display:flex;flex-direction:column}
+button{font:inherit;color:var(--fg);background:var(--panel2);border:1px solid var(--line);border-radius:6px;padding:6px 12px;cursor:pointer}
+button:hover:not(:disabled){border-color:var(--accent)}
+button:disabled{opacity:.45;cursor:not-allowed}
+button.primary{background:#0b5e8f;border-color:#1b7fb8}
+button.danger{border-color:#7a2a2a;color:#ff9a94}
+button.active{border-color:var(--accent);color:var(--accent)}
+select{font:inherit;background:var(--panel2);color:var(--fg);border:1px solid var(--line);border-radius:6px;padding:6px}
+code,pre,.mono{font-family:var(--mono)}
+#top{display:flex;align-items:center;gap:16px;padding:8px 16px;background:var(--panel);border-bottom:1px solid var(--line)}
+#top .brand{font-family:var(--mono);color:var(--accent);font-weight:700}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--dim);margin-right:6px}
+.dot.ok{background:var(--ok)}.dot.bad{background:var(--bad)}
+#timer{font-family:var(--mono);font-size:16px;padding:2px 10px;border:1px solid var(--line);border-radius:6px}
+#timer.low{color:var(--bad);border-color:var(--bad)}
+.spacer{flex:1}
+#main{flex:1;min-height:0;display:flex}
+#side{width:300px;border-right:1px solid var(--line);overflow:auto;background:var(--panel)}
+#content{flex:1;overflow:auto;padding:20px 28px}
+.qitem{padding:8px 14px;border-bottom:1px solid var(--line);cursor:pointer;display:flex;gap:8px;align-items:center}
+.qitem:hover{background:var(--panel2)}.qitem.sel{background:var(--panel2);box-shadow:inset 3px 0 var(--accent)}
+.qitem .t{flex:1;min-width:0}.qitem .t b{font-family:var(--mono);color:var(--accent);margin-right:6px}
+.qitem .tp{font-size:11px;color:var(--dim)}
+.badge{font-size:11px;padding:1px 7px;border-radius:10px;border:1px solid var(--line);color:var(--dim);white-space:nowrap}
+.badge.ok{color:var(--ok);border-color:var(--ok)}.badge.bad{color:var(--bad);border-color:var(--bad)}.badge.info{color:var(--accent);border-color:var(--accent)}.badge.warn{color:var(--warn);border-color:var(--warn)}
+.chip{font-size:12px;padding:1px 8px;border-radius:10px;background:var(--panel2);color:var(--dim);margin-right:4px}
+.diff-easy{color:var(--ok)}.diff-medium{color:var(--warn)}.diff-hard{color:var(--bad)}
+h1{margin:0 0 6px;font-size:22px}h2{font-size:16px;margin:22px 0 8px;color:var(--dim);text-transform:uppercase;letter-spacing:.06em}
+.meta{color:var(--dim);margin:6px 0 12px}
+.box{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:10px 14px;margin:10px 0}
+.copyrow{display:flex;align-items:center;gap:8px;margin:3px 0}
+.copyrow code{flex:1;background:#0a0e13;padding:4px 8px;border-radius:4px;overflow-x:auto;white-space:nowrap}
+.copyrow .lbl{color:var(--dim);width:90px;flex:none}
+.copyrow button{padding:2px 8px;font-size:12px}
+.task h1,.task h2,.task h3{color:var(--fg);text-transform:none;letter-spacing:0;margin:14px 0 6px;font-size:16px}
+.task code{background:var(--panel2);padding:1px 5px;border-radius:4px;font-size:13px}
+.task pre{position:relative;background:#0a0e13;border:1px solid var(--line);border-radius:6px;padding:10px 12px;overflow:auto}
+.task pre code{background:none;padding:0}
+.task pre button{position:absolute;top:6px;right:6px;padding:1px 8px;font-size:12px}
+.task a{color:var(--accent)}.task ul,.task ol{padding-left:22px}
+.actions{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0}
+#log,.log{background:#0a0e13;border:1px solid var(--line);border-radius:6px;padding:8px 10px;font:12px/1.45 var(--mono);max-height:240px;overflow:auto;white-space:pre-wrap;margin:8px 0}
+.check{font-family:var(--mono);font-size:13px;margin:3px 0}.check.ok b{color:var(--ok)}.check.bad b{color:var(--bad)}.check small{color:var(--dim)}
+.score{font-size:26px;font-weight:700}
+table{border-collapse:collapse;width:100%}th,td{text-align:left;padding:6px 10px;border-bottom:1px solid var(--line);vertical-align:top}th{color:var(--dim);font-weight:500;font-size:12px;text-transform:uppercase}
+.hint{border-left:3px solid var(--warn);padding:4px 10px;margin:6px 0;background:var(--panel)}
+.bar{height:8px;background:var(--panel2);border-radius:4px;overflow:hidden;position:relative}.bar i{display:block;height:100%}
+.empty{color:var(--dim);padding:30px;text-align:center}
+.err{color:var(--bad)}
+.frow{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:6px 0}
+.frow .flbl{color:var(--dim);font-size:12px;text-transform:uppercase;letter-spacing:.05em;width:78px;flex:none}
+.frow.tags{max-height:112px;overflow:auto;align-items:flex-start}
+button.fchip{padding:2px 10px;border-radius:14px;font-size:12px}
+button.fchip small{color:var(--dim);margin-left:4px}
+button.fchip.active small{color:inherit;opacity:.8}
+input[type=search]{font:inherit;background:var(--panel2);color:var(--fg);border:1px solid var(--line);border-radius:6px;padding:5px 10px;min-width:260px}
+.cov{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin:12px 0}
+.cov .tile{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:8px 12px;font-size:12px;color:var(--dim)}
+.cov .tile b{display:block;color:var(--fg);font-size:13px}
+.cov .tile .bar{margin:5px 0 3px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(310px,1fr));gap:12px;margin-top:12px}
+.qcard{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:10px 14px;cursor:pointer;display:flex;flex-direction:column;gap:6px}
+.qcard:hover{border-color:var(--accent);background:var(--panel2)}
+.qcard .head{display:flex;gap:8px;align-items:baseline}
+.qcard .head b{font-family:var(--mono);color:var(--accent)}
+.qcard .ttl{flex:1;min-width:0}
+.qcard .row{display:flex;flex-wrap:wrap;gap:4px;align-items:center}
+.qcard .foot{color:var(--dim);font-size:12px;margin-top:auto}
+.badge.mixed{color:#c79bff;border-color:#c79bff}
+.ctxwarn{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:7px 16px;background:#3a2a07;border-bottom:1px solid var(--warn);color:#f2cf7a;font-size:13px}
+.ctxwarn code{background:#0a0e13;color:var(--fg);padding:2px 8px;border-radius:4px}
+.ctxwarn button{padding:1px 8px;font-size:12px}
+#work{flex:1;min-height:0;display:flex;flex-direction:column}
+#work.dock-top{flex-direction:column-reverse}
+#work.dock-right{flex-direction:row}
+#work.dock-left{flex-direction:row-reverse}
+#work>#main{flex:1;min-height:0;min-width:0}
+#termpanel{flex:none;height:40vh;display:flex;flex-direction:column;background:#0a0e13;position:relative;min-width:0}
+#work.dock-bottom #termpanel{border-top:1px solid var(--line)}
+#work.dock-top #termpanel{border-bottom:1px solid var(--line)}
+#work.dock-left #termpanel,#work.dock-right #termpanel{height:auto!important;width:45vw}
+#work.dock-top #termpanel,#work.dock-bottom #termpanel{width:auto!important}
+#work.dock-right #termpanel{border-left:1px solid var(--line)}
+#work.dock-left #termpanel{border-right:1px solid var(--line)}
+#term-dock,#term-type{font:inherit;font-size:12px;background:var(--panel2);color:var(--fg);border:1px solid var(--line);border-radius:6px;padding:1px 6px;cursor:pointer}
+#termpanel[hidden]{display:none}
+#term-head{flex-wrap:wrap;justify-content:flex-end;row-gap:4px}
+#term-head>*{flex:none;white-space:nowrap}
+#term-head>.spacer{flex:1 1 0}
+#term-head #term-info{width:22px;height:22px;padding:0;border-radius:50%;font:italic 600 13px Georgia,serif;line-height:1}
+#term-help{position:fixed;z-index:60;width:max-content;max-width:calc(100vw - 16px);padding:10px 12px;border-radius:8px;background:var(--panel2);color:var(--fg);border:1px solid var(--line);box-shadow:0 6px 20px rgba(0,0,0,.45);font-size:13px;line-height:1.6}
+#term-help[hidden]{display:none}
+#term-help kbd{font:12px ui-monospace,Menlo,monospace;border:1px solid var(--line);border-radius:4px;padding:0 5px;background:var(--panel)}
+#term-resize{position:absolute;z-index:5}
+#work.dock-bottom #term-resize{left:0;right:0;top:-4px;height:8px;cursor:ns-resize}
+#work.dock-top #term-resize{left:0;right:0;bottom:-4px;height:8px;cursor:ns-resize}
+#work.dock-right #term-resize{top:0;bottom:0;left:-4px;width:8px;cursor:ew-resize}
+#work.dock-left #term-resize{top:0;bottom:0;right:-4px;width:8px;cursor:ew-resize}
+#term-resize:hover,#term-resize.drag{background:var(--accent);opacity:.35}
+#term-head{display:flex;align-items:center;gap:12px;padding:4px 12px;background:var(--panel);border-bottom:1px solid var(--line);font-size:13px}
+#term-head button{padding:2px 10px;font-size:12px}
+#term-note{display:flex;align-items:center;gap:10px;padding:5px 14px;background:#2a1517;color:#ff9a94;border-bottom:1px solid #7a2a2a;font-size:13px}
+#term-note[hidden],.ctxwarn[hidden]{display:none}
+#term-body{flex:1;min-height:0;padding:4px 0 0 8px}
+body.dragging{user-select:none;cursor:ns-resize}
+@media(max-width:900px){.cov{grid-template-columns:repeat(2,minmax(0,1fr))}}
+#content a{color:var(--accent)}
+#content a.btn{display:inline-block;color:var(--fg);background:#0b5e8f;border:1px solid #1b7fb8;border-radius:6px;padding:6px 12px;text-decoration:none}
+#content a.btn:hover{border-color:var(--accent)}
+.rq>summary a{font-size:13px;white-space:nowrap}
+button.flag.on{border-color:var(--warn);color:var(--warn)}
+button.save.on{border-color:#c79bff;color:#c79bff}
+.exam-q .fl{color:var(--warn);margin-left:3px}
+.rowlink{cursor:pointer}.rowlink:hover td{background:var(--panel2)}
+.rq{background:var(--panel);border:1px solid var(--line);border-radius:8px;margin:10px 0}
+.rq>summary{display:flex;align-items:center;gap:10px;padding:10px 14px;cursor:pointer;list-style:none}
+.rq>summary::-webkit-details-marker{display:none}
+.rq>summary::before{content:"\25B8";color:var(--dim)}.rq[open]>summary::before{content:"\25BE"}
+.rq>summary:hover{background:var(--panel2);border-radius:8px}
+.rq>summary .ttl{flex:1;min-width:0}.rq>summary .mono{color:var(--accent)}
+.rq .in{padding:0 16px 14px;border-top:1px solid var(--line)}
+.rq h3{font-size:13px;margin:16px 0 6px;color:var(--dim)}
+.rq .found{margin:2px 0 6px 24px;color:var(--dim);font-size:13px;overflow-wrap:anywhere}
+.ans{border:1px solid var(--line);border-radius:6px;margin:6px 0;background:#0a0e13}
+.ans>summary{padding:6px 10px;cursor:pointer;font-size:13px}
+.ans pre{margin:0;padding:8px 12px;overflow:auto;max-height:420px;font-size:12.5px;border-top:1px solid var(--line)}
+.ans .add{color:var(--ok)}.ans .del{color:var(--bad)}.ans .hunk{color:var(--dim)}
+.task :not(pre)>code,.hint code{cursor:copy;border:1px solid transparent;background:#17405c;color:#c9ebff;padding:1px 5px;border-radius:4px;font-size:13px;-webkit-box-decoration-break:clone;box-decoration-break:clone}
+.task :not(pre)>code:hover,.hint code:hover{border-color:var(--accent);background:#1f5a80;color:#fff}
+.task :not(pre)>code.done,.hint code.done{border-color:var(--ok);background:#1b4a2a;color:#c8f5d0}
+#copytip{position:fixed;z-index:60;padding:2px 8px;border-radius:6px;background:var(--ok);color:#06120a;font-size:12px;font-weight:600;pointer-events:none;transform:translate(-50%,-100%)}
+#copytip[hidden]{display:none}
+#notes-btn{padding:4px 9px;font-size:15px;line-height:1}
+#notes{position:fixed;top:52px;right:16px;z-index:50;width:360px;display:flex;flex-direction:column;background:var(--panel);border:1px solid var(--line);border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.5)}
+#notes[hidden]{display:none}
+#notes-head{display:flex;align-items:center;gap:8px;padding:6px 10px;border-bottom:1px solid var(--line);font-size:13px}
+#notes-head button{padding:2px 8px;font-size:12px}
+#notes-saved{color:var(--dim);font-size:12px}
+#notes-text{width:100%;min-height:120px;height:240px;resize:vertical;border:0;outline:0;padding:10px;background:var(--bg);color:var(--fg);font:13px/1.5 var(--mono);border-radius:0 0 8px 8px}
+</style>
+</head>
+<body>
+<div id="top">
+  <span class="brand">kube-play</span>
+  <span id="cluster"><span class="dot"></span>connecting...</span>
+  <span class="spacer"></span>
+  <span id="timer" hidden></span>
+  <button id="nav-bank" data-view="bank">Bank</button>
+  <button id="nav-practice" data-view="practice">Practice</button>
+  <button id="nav-exam" data-view="exam">Exam</button>
+  <button id="nav-progress" data-view="progress">Progress</button>
+  <button id="nav-cluster" data-view="cluster" title="Memory use and clean up">Cluster</button>
+  <button id="notes-btn" title="Notes" aria-label="Notes" aria-expanded="false">&#x1F4DD;</button>
+</div>
+<div id="copytip" role="status" hidden></div>
+<div id="term-help" hidden>Copy: select text, then <kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>C</kbd><br>Paste: <kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>V</kbd><br>These are the same keys as in the exam.</div>
+<div id="notes" hidden role="dialog" aria-label="Notes">
+  <div id="notes-head">
+    <b>Notes</b><span id="notes-saved"></span>
+    <span class="spacer"></span>
+    <button id="notes-copy" title="Copy all notes">Copy</button>
+    <button id="notes-clear" title="Clear all notes">Clear</button>
+    <button id="notes-close" title="Close (Esc)" aria-label="Close notes">&times;</button>
+  </div>
+  <textarea id="notes-text" spellcheck="false" placeholder="Scratch notes: commands, names, things to check... Saved automatically in this browser."></textarea>
+</div>
+<div id="ctxbanner" class="ctxwarn" hidden></div>
+<div id="work" class="dock-bottom">
+<div id="main">
+  <div id="side"></div>
+  <div id="content"></div>
+</div>
+<div id="termpanel" hidden>
+  <div id="term-resize" title="Drag to resize"></div>
+  <div id="term-head">
+    <b>Terminal</b>
+    <span id="term-status"><span class="dot"></span>not connected</span>
+    <span class="spacer"></span>
+    <select id="term-type" title="Terminal type (switching starts a new session)" aria-label="Terminal type"><option value="mac">macOS zsh</option><option value="linux">Linux bash (exam)</option></select>
+    <select id="term-dock" title="Dock position" aria-label="Dock position"><option value="bottom">Bottom</option><option value="top">Top</option><option value="left">Left</option><option value="right">Right</option></select>
+    <button id="term-new">New session</button>
+    <button id="term-info" title="Copy and paste keys" aria-label="Copy and paste keys" aria-expanded="false" aria-controls="term-help">i</button>
+  </div>
+  <div id="term-ctx" class="ctxwarn" hidden></div>
+  <div id="term-note" hidden><span>Disconnected: the shell session has ended.</span><button id="term-reconnect">Reconnect</button></div>
+  <div id="term-body"></div>
+</div>
+</div>
+<script src="/vendor/xterm.js"></script>
+<script src="/vendor/addon-fit.js"></script>
+<script>
+"use strict";
+const $ = (s, r = document) => r.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+
+// ---------------------------------------------------------------- markdown (input is escaped first)
+function inline(raw) {
+  const codes = [];
+  let t = String(raw).replace(/`([^`]+)`/g, (_, c) => { codes.push(c); return "\u0000" + (codes.length - 1) + "\u0000"; });
+  t = esc(t);
+  t = t.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, (_, txt, url) => `<a href="${url}" target="_blank" rel="noopener noreferrer">${txt}</a>`);
+  t = t.replace(/\*\*([^*]+)\*\*/g, "<b>$1</b>").replace(/(^|[\s(])\*([^*\s][^*]*)\*(?=[\s).,;:]|$)/g, "$1<i>$2</i>");
+  return t.replace(/\u0000(\d+)\u0000/g, (_, i) => `<code>${esc(codes[+i])}</code>`);
+}
+function md(src) {
+  const lines = String(src || "").split("\n"); let out = "", i = 0, para = [];
+  const flush = () => { if (para.length) { out += `<p>${inline(para.join(" "))}</p>`; para = []; } };
+  while (i < lines.length) {
+    const l = lines[i];
+    let m;
+    if ((m = l.match(/^```/))) {
+      flush(); const buf = []; i++;
+      while (i < lines.length && !/^```/.test(lines[i])) buf.push(lines[i++]);
+      i++; out += `<pre><button class="copy" type="button">copy</button><code>${esc(buf.join("\n"))}</code></pre>`; continue;
+    }
+    if ((m = l.match(/^(#{1,4})\s+(.*)$/))) { flush(); out += `<h${m[1].length}>${inline(m[2])}</h${m[1].length}>`; i++; continue; }
+    if (/^\s*([-*]|\d+\.)\s+/.test(l)) {
+      flush(); const ordered = /^\s*\d+\./.test(l); const items = [], blocks = [];
+      const inList = x => /^\s*([-*]|\d+\.)\s+/.test(x) || (/^\s+\S/.test(x) && items.length);
+      // a blank line only ends the list when what follows is not indented and is not the same kind of item
+      const goesOn = x => /^\s+\S/.test(x || "") || (ordered ? /^\d+\.\s+/ : /^[-*]\s+/).test(x || "");
+      while (i < lines.length && (inList(lines[i]) || (!lines[i].trim() && goesOn(lines[i + 1])))) {
+        if (!lines[i].trim()) { i++; continue; }
+        const f = lines[i].match(/^(\s+)```/);
+        if (f && items.length) {   // code block that belongs to the current item
+          const buf = []; i++;
+          while (i < lines.length && !/^\s*```/.test(lines[i])) { buf.push(lines[i].startsWith(f[1]) ? lines[i].slice(f[1].length) : lines[i]); i++; }
+          i++; items[items.length - 1] += "\u0001" + (blocks.push(buf.join("\n")) - 1) + "\u0001"; continue;
+        }
+        if (/^\s*([-*]|\d+\.)\s+/.test(lines[i])) items.push(lines[i].replace(/^\s*([-*]|\d+\.)\s+/, ""));
+        else items[items.length - 1] += " " + lines[i].trim();
+        i++;
+      }
+      const tag = ordered ? "ol" : "ul"; out += `<${tag}>${items.map(x => `<li>${inline(x).replace(/\u0001(\d+)\u0001/g, (_, n) => `<pre><button class="copy" type="button">copy</button><code>${esc(blocks[+n])}</code></pre>`)}</li>`).join("")}</${tag}>`; continue;
+    }
+    if (!l.trim()) { flush(); i++; continue; }
+    para.push(l.trim()); i++;
+  }
+  flush(); return out;
+}
+
+// ---------------------------------------------------------------- api
+async function api(path, opts) {
+  const r = await fetch(path, opts ? { method: opts.method || "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(opts.body || {}) } : undefined);
+  const d = await r.json().catch(() => ({}));
+  // a missing route (not a missing item) means the running server is older than this page
+  if (r.status === 404 && d.error === "not found") throw new Error("This dashboard server is older than the page. Stop it with Ctrl-C in its terminal, run ./kp dashboard again, then reload.");
+  if (!r.ok) throw new Error(d.error || r.statusText);
+  return d;
+}
+async function runJob(jobId, onLog) {
+  let since = 0;
+  for (;;) {
+    const j = await api(`/api/jobs/${jobId}?since=${since}`);
+    since = j.log_total;
+    if (j.log.length) onLog(j.log);
+    if (j.status !== "running") return j;
+    await new Promise(r => setTimeout(r, 700));
+  }
+}
+
+// ---------------------------------------------------------------- kubectl context warning
+function ctxWarnHtml(kc) {
+  const cmd = `kubectl config use-context ${kc.expected}`;
+  return `<span>&#9888; Your kubectl context is <b>${esc(kc.current || "(not set)")}</b>. This practice cluster is <b>${esc(kc.expected)}</b>: run</span>
+    <code>${esc(cmd)}</code><button class="copy" data-text="${esc(cmd)}">copy</button>`;
+}
+function renderCtx() {
+  const kc = S.state && S.state.kube_context, bad = !!kc && !kc.ok && T.type === "mac";   // the Linux terminal only knows the practice cluster
+  const top = $("#ctxbanner"), tp = $("#term-ctx");
+  top.hidden = !(bad && (S.view === "practice" || S.view === "exam"));
+  tp.hidden = !bad;
+  $("#term-type").hidden = !(S.state && S.state.term_types);   // older server: no choice
+  if (S.state && S.state.host_shell) $('#term-type option[value="mac"]').textContent = S.state.host_shell;
+  if (bad) { const h = ctxWarnHtml(kc); if (top.dataset.h !== h) { top.innerHTML = h; top.dataset.h = h; } if (tp.dataset.h !== h) { tp.innerHTML = h; tp.dataset.h = h; } }
+  fitTerm();
+}
+
+// ---------------------------------------------------------------- embedded terminal
+const RAW_TOKEN = (document.querySelector('meta[name="kp-term-token"]') || {}).content || "";
+const TERM_STALE = RAW_TOKEN === "__KP_TERM" + "_TOKEN__";   // page served by a server older than the terminal
+const TERM_TOKEN = TERM_STALE || typeof Terminal === "undefined" ? "" : RAW_TOKEN;
+const T = { term: null, fit: null, ws: null, pending: null, shown: false, dock: "bottom", type: "mac" };
+const shQuote = x => /^[\w.\/@:+,=-]+$/.test(x) ? x : "'" + String(x).replace(/'/g, "'\\''") + "'";
+function termStatus(txt, cls) { $("#term-status").innerHTML = `<span class="dot ${cls || ""}"></span>${esc(txt)}`; }
+function fitTerm() {
+  if (!T.shown || !T.fit) return;
+  try { T.fit.fit(); } catch (e) { /* hidden */ }
+}
+function termSend(o) { if (T.ws && T.ws.readyState === 1) T.ws.send(JSON.stringify(o)); }
+function termConnect() {
+  if (T.ws) { T.ws.onclose = null; try { T.ws.close(); } catch (e) { /* ignore */ } }
+  $("#term-note").hidden = true; termStatus("connecting...");
+  const ws = new WebSocket(`ws://${location.host}/api/term?token=${encodeURIComponent(TERM_TOKEN)}&type=${T.type}`);
+  ws.binaryType = "arraybuffer"; T.ws = ws;
+  ws.onopen = () => {
+    termStatus("connected", "ok"); fitTerm(); termSend({ t: "r", c: T.term.cols, r: T.term.rows });
+    if (T.pending) { termSend({ t: "i", d: T.pending }); T.pending = null; }
+    T.term.focus();
+  };
+  ws.onmessage = ev => { if (ev.data instanceof ArrayBuffer) T.term.write(new Uint8Array(ev.data)); };
+  ws.onclose = () => {
+    if (T.ws !== ws) return;
+    termStatus("disconnected", "bad"); $("#term-note").hidden = false; fitTerm();
+    T.term.write("\r\n\x1b[2m[session ended]\x1b[0m\r\n");
+  };
+}
+function termInit() {
+  if (T.term) return;
+  T.term = new Terminal({ cursorBlink: true, fontSize: 13, fontFamily: "ui-monospace,SFMono-Regular,Menlo,Consolas,monospace",
+                          theme: { background: "#0a0e13", foreground: "#d5dde6" }, scrollback: 5000 });
+  T.fit = new FitAddon.FitAddon(); T.term.loadAddon(T.fit);
+  T.term.open($("#term-body"));
+  // exam (Linux) keys: Ctrl+Shift+C copies the selection, Ctrl+Shift+V pastes
+  T.term.attachCustomKeyEventHandler(ev => {
+    if (!ev.ctrlKey || !ev.shiftKey || ev.metaKey || ev.altKey || !["KeyC", "KeyV"].includes(ev.code)) return true;
+    ev.preventDefault();
+    if (ev.type === "keydown" && !ev.repeat) {
+      if (ev.code === "KeyC") { const s = T.term.getSelection(); if (s) copyText(s).then(() => T.term.focus()); }
+      else navigator.clipboard.readText().then(t => T.term.paste(t)).catch(() => termStatus("paste blocked: allow clipboard access for this page", "bad"));
+    }
+    return false;
+  });
+  T.term.onData(d => termSend({ t: "i", d }));
+  T.term.onResize(({ cols, rows }) => termSend({ t: "r", c: cols, r: rows }));
+  new ResizeObserver(fitTerm).observe($("#term-body"));
+  window.addEventListener("resize", fitTerm);
+}
+function showTerm(on) {
+  T.shown = on; $("#termpanel").hidden = !on;
+  if (on) { renderCtx(); requestAnimationFrame(() => { fitTerm(); T.term && T.term.focus(); }); }
+}
+function openTerminal(typed) {
+  if (!TERM_TOKEN) return;
+  termInit(); showTerm(true);
+  if (!T.ws || T.ws.readyState > 1) { T.pending = typed || null; termConnect(); }
+  else if (typed) { if (T.ws.readyState === 1) termSend({ t: "i", d: typed }); else T.pending = typed; }
+  if (T.term) T.term.focus();
+}
+function newTermSession() { termInit(); showTerm(true); T.term.reset(); termConnect(); }
+if (TERM_TOKEN) {
+  $("#term-new").addEventListener("click", newTermSession);
+  $("#term-reconnect").addEventListener("click", newTermSession);
+  const info = $("#term-info"), help = $("#term-help");
+  const showHelp = on => {
+    help.hidden = !on; info.setAttribute("aria-expanded", String(on));
+    if (!on) return;
+    const b = info.getBoundingClientRect(), w = help.offsetWidth, h = help.offsetHeight;
+    help.style.left = Math.max(8, Math.min(innerWidth - w - 8, b.right - w)) + "px";
+    help.style.top = (b.bottom + 6 + h < innerHeight ? b.bottom + 6 : Math.max(8, b.top - h - 6)) + "px";
+  };
+  info.addEventListener("click", () => showHelp(help.hidden));
+  document.addEventListener("mousedown", ev => { if (!help.hidden && !ev.target.closest("#term-help, #term-info")) showHelp(false); });
+  document.addEventListener("keydown", ev => { if (ev.key === "Escape" && !help.hidden) showHelp(false); }, true);
+  window.addEventListener("resize", () => showHelp(false));
+  const h = $("#term-resize");
+  h.addEventListener("mousedown", ev => {
+    ev.preventDefault(); h.classList.add("drag"); document.body.classList.add("dragging");
+    const r = $("#work").getBoundingClientRect(), d = T.dock, p = $("#termpanel");
+    const move = e => {
+      if (d === "bottom" || d === "top") {
+        const px = d === "bottom" ? r.bottom - e.clientY : e.clientY - r.top;
+        p.style.height = Math.max(120, Math.min(r.height - 160, px)) + "px";
+      } else {
+        const px = d === "right" ? r.right - e.clientX : e.clientX - r.left;
+        p.style.width = Math.max(280, Math.min(r.width - 320, px)) + "px";
+      }
+    };
+    const up = () => { h.classList.remove("drag"); document.body.classList.remove("dragging");
+      document.removeEventListener("mousemove", move); document.removeEventListener("mouseup", up);
+      try { localStorage.setItem(d === "bottom" || d === "top" ? "kp-term-h" : "kp-term-w",
+        d === "bottom" || d === "top" ? p.style.height : p.style.width); } catch (e) { /* ignore */ } fitTerm(); };
+    document.addEventListener("mousemove", move); document.addEventListener("mouseup", up);
+  });
+  try { const sh = localStorage.getItem("kp-term-h"); if (sh) $("#termpanel").style.height = sh;
+        const sw = localStorage.getItem("kp-term-w"); if (sw) $("#termpanel").style.width = sw; } catch (e) { /* ignore */ }
+  $("#term-dock").addEventListener("change", ev => setDock(ev.target.value));
+  try { if (localStorage.getItem("kp-term-choice") === "linux") T.type = "linux"; } catch (e) { /* ignore */ }
+  $("#term-type").value = T.type;
+  $("#term-type").addEventListener("change", ev => {
+    T.type = ev.target.value;
+    try { localStorage.setItem("kp-term-choice", T.type); } catch (e) { /* ignore */ }
+    renderCtx(); newTermSession();
+  });
+}
+function setDock(d) {
+  if (!["bottom", "top", "left", "right"].includes(d)) d = "bottom";
+  T.dock = d; $("#work").className = "dock-" + d;
+  $("#term-dock").value = d;
+  try { localStorage.setItem("kp-term-dock", d); } catch (e) { /* ignore */ }
+  requestAnimationFrame(fitTerm);
+}
+(() => { let d = "bottom"; try { d = localStorage.getItem("kp-term-dock") || "bottom"; } catch (e) { /* ignore */ }
+  const m = location.hash.match(/[&?]dock=(bottom|top|left|right)/); if (m) d = m[1]; setDock(d); })();
+
+// ---------------------------------------------------------------- state
+const S = { view: "bank", stats: null, F: { domain: "", tags: [], diff: [], mixed: false, status: "all", q: "" }, lastHash: null, state: null, sel: null, q: null, busy: false, lastResult: null, solution: null,
+            examSel: null, exams: null, examLog: [], examBusy: false, report: null, usage: null, cleanLog: [], autoSubmitted: false, setChoice: null };
+
+async function refresh() {
+  try { S.state = await api("/api/state"); } catch (e) { S.state = null; }
+  try { S.stats = await api("/api/stats"); } catch (e) { S.stats = null; }
+  renderTop();
+  if (S.state && S.state.exam && S.view !== "exam" && !S.visited) { S.view = "exam"; }
+  S.visited = true;
+  renderSide();
+  if (!S.busy && !S.examBusy && S.view !== "practice" && S.view !== "cluster" && !S.report && !(S.view === "bank" && document.activeElement && document.activeElement.type === "search")) renderContent();
+  else if (S.view === "practice" && !S.q) renderContent();
+  checkTimer();
+}
+
+function renderTop() {
+  const c = S.state && S.state.cluster, el = $("#cluster");
+  if (!c) el.innerHTML = `<span class="dot bad"></span>server unreachable`;
+  else if (!c.ok) el.innerHTML = `<span class="dot bad"></span>cluster down <span class="mono" style="color:var(--dim)">${esc(c.context)}</span>`;
+  else { const r = c.nodes.filter(n => n.ready).length; el.innerHTML = `<span class="dot ${r === c.nodes.length ? "ok" : "bad"}"></span>${esc(c.context)} &middot; ${r}/${c.nodes.length} nodes ready`; }
+  renderCtx();
+  for (const v of ["bank", "practice", "exam", "progress", "cluster"]) $("#nav-" + v).classList.toggle("active", S.view === v);
+}
+
+function qStatus(q) {
+  if (q.best && q.best.passed) return `<span class="badge ok">passed</span>`;
+  if (q.best) return `<span class="badge ${q.is_setup ? "info" : "warn"}" title="Your best score">${q.is_setup ? "set up &middot; " : ""}best ${q.best.pct}%</span>`;
+  return q.is_setup ? `<span class="badge info">set up</span>` : `<span class="badge">not started</span>`;
+}
+function renderSide() {
+  const side = $("#side");
+  if (S.view !== "practice" || !S.state) { side.hidden = true; return; }
+  side.hidden = false;
+  const qs = S.state.questions;
+  side.innerHTML = qs.map(q => `<div class="qitem ${S.sel === q.id ? "sel" : ""}" data-q="${esc(q.id)}">
+    <div class="t"><b>${esc(q.id)}</b>${esc(q.title)}<div class="tp">${esc(q.topics.join(", "))} &middot; <span class="diff-${esc(q.difficulty)}">${esc(q.difficulty)}</span></div></div>${qStatus(q)}</div>`).join("") || `<div class="empty">No questions found.</div>`;
+}
+
+// ---------------------------------------------------------------- timer
+function examLeft() {
+  const e = S.state && S.state.exam; if (!e) return null;
+  return e.started + e.minutes * 60 - Date.now() / 1000 + (S.skew || 0);
+}
+function checkTimer() {
+  const el = $("#timer"), left = examLeft();
+  if (left === null) { el.hidden = true; S.autoSubmitted = false; return; }
+  el.hidden = false;
+  const t = Math.max(0, Math.floor(left)), h = Math.floor(t / 3600), m = Math.floor(t % 3600 / 60), s = t % 60;
+  el.textContent = `${h}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+  el.classList.toggle("low", left < 600);
+  if (left <= 0 && !S.autoSubmitted && !S.examBusy) { S.autoSubmitted = true; submitExam(true); }
+}
+setInterval(checkTimer, 1000);
+
+// ---------------------------------------------------------------- bank
+const DOM_SHORT = { "design-build": "Design & Build", "deployment": "Deployment", "observability": "Observability", "config-security": "Config & Security", "networking": "Networking" };
+const domShort = k => DOM_SHORT[k] || k;
+function setHash(h) { S.lastHash = h; if (location.hash !== h) history.replaceState(null, "", h); }
+function bankHash() {
+  const F = S.F, p = [];
+  if (F.domain) p.push("domain=" + encodeURIComponent(F.domain));
+  F.tags.forEach(t => p.push("tag=" + encodeURIComponent(t)));
+  F.diff.forEach(d => p.push("diff=" + d));
+  if (F.mixed) p.push("mixed=1");
+  if (F.status !== "all") p.push("status=" + F.status);
+  if (F.q) p.push("q=" + encodeURIComponent(F.q));
+  return "#bank" + (p.length ? "?" + p.join("&") : "");
+}
+function parseBankHash(h) {
+  const F = { domain: "", tags: [], diff: [], mixed: false, status: "all", q: "" };
+  const qs = h.includes("?") ? h.slice(h.indexOf("?") + 1) : "";
+  for (const part of qs.split("&")) {
+    if (!part) continue;
+    const i = part.indexOf("="), k = i < 0 ? part : part.slice(0, i), v = i < 0 ? "" : decodeURIComponent(part.slice(i + 1));
+    if (k === "domain") F.domain = v;
+    else if (k === "tag" && v) F.tags.push(v);
+    else if (k === "diff" && v) v.split(",").forEach(d => { if (!F.diff.includes(d)) F.diff.push(d); });
+    else if (k === "mixed") F.mixed = v !== "0" && v !== "false";
+    else if (k === "status" && ["untried", "failed", "passed", "saved"].includes(v)) F.status = v;
+    else if (k === "q") F.q = v;
+  }
+  return F;
+}
+// questions matching the filters; `skip` names a filter to ignore (for chip counts)
+function bankMatch(skip) {
+  const F = S.F, needle = F.q.trim().toLowerCase();
+  return (S.state ? S.state.questions : []).filter(q => {
+    if (skip !== "domain" && F.domain && !q.domains.includes(F.domain)) return false;
+    if (!F.tags.every(t => q.topics.includes(t))) return false;
+    if (F.diff.length && !F.diff.includes(q.difficulty)) return false;
+    if (F.mixed && !q.mixed) return false;
+    const lat = q.best;   // best attempt: a bad retry does not undo a pass
+    if (F.status === "untried" && lat) return false;
+    if (F.status === "failed" && !(lat && !lat.passed)) return false;
+    if (F.status === "passed" && !(lat && lat.passed)) return false;
+    if (F.status === "saved" && !q.saved) return false;
+    if (needle && !(q.id + " " + q.title + " " + q.topics.join(" ")).toLowerCase().includes(needle)) return false;
+    return true;
+  });
+}
+function qCard(q) {
+  return `<div class="qcard" data-q="${esc(q.id)}" tabindex="0">
+    <div class="head"><b>${esc(q.id)}</b><span class="ttl">${q.saved ? `<span style="color:#c79bff" title="Saved">&#9733;</span> ` : ""}${esc(q.title)}</span>${qStatus(q)}</div>
+    <div class="row"><span class="badge diff-${esc(q.difficulty)}">${esc(q.difficulty)}</span>${q.mixed ? `<span class="badge mixed">MIXED</span>` : ""}${q.domains.map(d => `<span class="badge info">${esc(domShort(d))}</span>`).join("")}</div>
+    <div class="row">${q.topics.map(t => `<span class="chip">${esc(t)}</span>`).join("")}</div>
+    <div class="foot">${q.weight} pts &middot; ~${q.minutes} min &middot; best score ${q.best ? q.best.pct + "%" : "&mdash;"}</div></div>`;
+}
+function renderBank() {
+  const c = $("#content");
+  if (!S.state) { c.innerHTML = `<div class="err">Server unreachable.</div>`; return; }
+  const F = S.F, qs = S.state.questions, res = bankMatch();
+  const doms = S.state.domains || [], dstat = {}; ((S.stats && S.stats.domains) || []).forEach(d => dstat[d.key] = d);
+  // tag counts: questions matching every current filter (incl. the selected tags) that also carry the tag
+  const tagCount = {}; res.forEach(q => q.topics.forEach(t => tagCount[t] = (tagCount[t] || 0) + 1));
+  const allTags = new Set(F.tags); qs.forEach(q => q.topics.forEach(t => allTags.add(t)));
+  const tags = [...allTags].sort().map(t => [t, tagCount[t] || 0]).filter(([t, n]) => n > 0 || F.tags.includes(t));
+  const chip = (attr, val, label, n, on) => `<button type="button" class="fchip ${on ? "active" : ""}" data-f="${attr}" data-v="${esc(val)}">${esc(label)}${n === null ? "" : `<small>${n}</small>`}</button>`;
+  const hasFilter = F.domain || F.tags.length || F.diff.length || F.mixed || F.status !== "all" || F.q;
+  const focus = document.activeElement && document.activeElement.id === "f-search";
+  c.innerHTML = `<h1>Question bank</h1>
+    <div class="meta">${qs.length} questions across the five CKAD domains. Pick filters, then open a card to practise it.</div>
+    <div class="cov">${doms.map(d => { const s = dstat[d.key] || {}; const n = s.questions ?? qs.filter(q => q.domains.includes(d.key)).length;
+      return `<div class="tile"><b>${esc(domShort(d.key))} <span style="color:var(--dim);font-weight:400">${d.weight}%</span></b>${n} in bank &middot; ${s.tried || 0} tried
+        <div class="bar"><i style="width:${s.avg_pct || 0}%;background:${(s.avg_pct || 0) >= 66 ? "var(--ok)" : "var(--warn)"}"></i></div>${s.attempts ? "best avg " + s.avg_pct + "%" : "no attempts yet"}</div>`; }).join("")}</div>
+    <div class="box">
+      <div class="frow"><span class="flbl">Domain</span>${doms.map(d => chip("domain", d.key, `${domShort(d.key)} ${d.weight}%`, bankMatch("domain").filter(q => q.domains.includes(d.key)).length, F.domain === d.key)).join("")}</div>
+      <div class="frow tags"><span class="flbl">Topics</span>${tags.map(([t, n]) => chip("tag", t, t, n, F.tags.includes(t))).join("")}</div>
+      <div class="frow"><span class="flbl">Level</span>${["easy", "medium", "hard"].map(d => chip("diff", d, d, null, F.diff.includes(d))).join("")}
+        ${chip("mixed", "1", "Mixed only", null, F.mixed)}
+        <span class="flbl" style="width:auto;margin-left:14px">Status</span>${["all", "untried", "failed", "passed", "saved"].map(v => chip("status", v, v, null, F.status === v)).join("")}</div>
+      <div class="frow"><span class="flbl">Search</span><input type="search" id="f-search" placeholder="id, title or topic" value="${esc(F.q)}">
+        <button type="button" id="b-clear" ${hasFilter ? "" : "disabled"}>Clear filters</button>
+        <button type="button" class="primary" id="b-random" ${res.length ? "" : "disabled"}>Practice a random one</button>
+        <span class="meta" style="margin:0 0 0 auto">${res.length} of ${qs.length} shown</span></div>
+    </div>
+    ${res.length ? `<div class="grid">${res.map(qCard).join("")}</div>` : `<div class="empty">No questions match these filters.</div>`}`;
+  if (focus) { const i = $("#f-search"); i.focus(); i.setSelectionRange(i.value.length, i.value.length); }
+}
+function bankChanged() { setHash(bankHash()); renderBank(); }
+function bankFilterClick(t) {
+  const F = S.F, v = t.dataset.v, toggle = (arr, x) => { const i = arr.indexOf(x); i < 0 ? arr.push(x) : arr.splice(i, 1); };
+  switch (t.dataset.f) {
+    case "domain": F.domain = F.domain === v ? "" : v; break;
+    case "tag": toggle(F.tags, v); break;
+    case "diff": toggle(F.diff, v); break;
+    case "mixed": F.mixed = !F.mixed; break;
+    case "status": F.status = v; break;
+  }
+  bankChanged();
+}
+function randomOne() {
+  const res = bankMatch(); if (!res.length) return;
+  selectQ(res[Math.floor(Math.random() * res.length)].id);
+}
+function applyHash() {
+  let h = decodeURIComponent(location.hash.slice(1));
+  h = h.replace(/&dock=(bottom|top|left|right)/, "");   // dock preference flag, handled by setDock
+  const tm = h.match(/&term(=cd)?$/);   // test/convenience flag: #q01&term opens the panel, #q01&term=cd also types the cd line
+  if (tm) { h = h.slice(0, tm.index); if (TERM_TOKEN) openTerminal(tm[1] ? "cd " + shQuote((T.type === "linux" ? "" : "course/") + h) : undefined); }
+  if (/^[a-z]\d+$/i.test(h)) { selectQ(h); return; }
+  if (h.startsWith("exam/")) { openReport(h.slice(5)); return; }
+  if (["exam", "progress", "cluster"].includes(h)) { S.report = null; S.view = h; S.lastHash = location.hash; renderContent(); return; }
+  S.report = null;
+  if (h.startsWith("bank") || S.view !== "exam") S.view = "bank";
+  if (h.startsWith("bank")) S.F = parseBankHash(location.hash.slice(1));
+  S.lastHash = location.hash; renderContent();
+}
+window.addEventListener("hashchange", () => { if (location.hash !== S.lastHash) applyHash(); });
+document.addEventListener("input", ev => { if (ev.target.id === "f-search") { S.F.q = ev.target.value; bankChanged(); } });
+
+// ---------------------------------------------------------------- practice
+async function selectQ(id) {
+  S.view = "practice"; S.report = null; S.sel = id; S.lastResult = null; S.solution = null; S.busy = false; S.jobLog = [];
+  setHash("#" + id);
+  renderSide();
+  try { S.q = await api("/api/questions/" + encodeURIComponent(id)); } catch (e) { S.q = { error: e.message }; }
+  renderContent();
+}
+function copyRow(label, text) {
+  return `<div class="copyrow"><span class="lbl">${esc(label)}</span><code>${esc(text)}</code><button type="button" class="copy-text" data-text="${esc(text)}">copy</button></div>`;
+}
+function resultHtml(r) {
+  if (!r) return "";
+  return `<div class="box"><div class="score" style="color:${r.passed ? "var(--ok)" : r.pct >= 66 ? "var(--warn)" : "var(--bad)"}">${r.score}/${r.max} &middot; ${r.pct}%</div>` +
+    r.checks.map(c => `<div class="check ${c.passed ? "ok" : "bad"}"><b>${c.passed ? "&#10004;" : "&#10008;"}</b> ${esc(c.name)}${!c.passed && c.detail ? ` <small>&mdash; ${esc(c.detail)}</small>` : ""}</div>`).join("") + `</div>`;
+}
+function fmtTime(ts) { return new Date(ts * 1000).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }); }
+
+function renderPractice() {
+  const q = S.q, c = $("#content");
+  if (!q) { c.innerHTML = `<div class="empty">Select a question on the left.</div>`; return; }
+  if (q.error) { c.innerHTML = `<div class="err">${esc(q.error)}</div>`; return; }
+  const summ = S.state && S.state.questions.find(x => x.id === q.id);
+  const isSet = summ && summ.is_setup, b = S.busy ? "disabled" : "";
+  const examLock = q.exam_mode;
+  c.innerHTML = `<h1>${esc(q.id)} &mdash; ${esc(q.title)}</h1>
+    <div class="meta">${q.topics.map(t => `<span class="chip">${esc(t)}</span>`).join("")}
+      ${q.mixed ? `<span class="badge mixed">MIXED</span> ` : ""}${(q.domains || []).map(d => `<span class="badge info">${esc(domShort(d))}</span> `).join("")}
+      <span class="diff-${esc(q.difficulty)}">${esc(q.difficulty)}</span> &middot; ${q.weight} pts &middot; ~${q.minutes} min</div>
+    ${examLock ? `<div class="box err">This question is part of the running exam. Use the Exam tab.</div>` : `
+    <div class="box">
+      ${q.namespaces.length > 1 ? `<div class="copyrow"><span class="lbl">all ns</span><code>${esc(q.namespaces.join(", "))}</code></div>` : ""}
+      ${copyRow("course files", q.course_dir)}
+    </div>
+    <div class="actions">
+      <button class="primary" id="b-setup" ${b}>${isSet ? "Reset &amp; set up" : "Set up"}</button>
+      <button class="primary" id="b-verify" ${b}>Submit for grading</button>
+      <button id="b-hint" ${b} ${q.hints_revealed.length >= q.hint_count ? "disabled" : ""}>Hint (${q.hints_revealed.length}/${q.hint_count})</button>
+      ${q.solved ? `<button id="b-sol" ${b} title="You passed this since setup: viewing is not counted as assisted">Review solution</button>` : `<button class="danger" id="b-sol" ${b}>Show solution</button>`}
+      <button class="danger" id="b-reset" ${b}>Reset</button>
+      ${saveBtn(q)}
+      ${TERM_TOKEN ? `<button id="b-term" title="Open the terminal and type cd into the course files (no Enter)">Open in terminal</button>` : ""}
+    </div>`}
+    <h2>Task</h2><div class="task box">${md(q.task)}</div>
+    <div id="hints">${q.hints_revealed.map((h, i) => `<div class="hint"><b>Hint ${i + 1}:</b> ${inline(h)}</div>`).join("")}</div>
+    ${S.solution !== null ? `<h2>Solution</h2><div class="task box">${md(S.solution)}</div>` : ""}
+    <h2>Job log</h2><div class="log" id="log">${esc((S.jobLog || []).join("\n")) || "<span style='color:var(--dim)'>nothing running</span>"}</div>
+    <h2>Result</h2><div id="result">${resultHtml(S.lastResult) || `<div class="meta">No grading yet in this view.</div>`}</div>
+    <h2>Attempt history</h2>${q.attempts.length ? `<table><tr><th>When</th><th>Score</th><th>%</th><th>Assist</th></tr>${q.attempts.map(a =>
+      `<tr><td>${esc(fmtTime(a.ts))}</td><td>${a.score}/${a.max}</td><td style="color:${a.passed ? "var(--ok)" : "var(--fg)"}">${a.pct}%${a.mode === "exam" ? " (exam)" : ""}</td><td>${a.hints_viewed ? "hints " + a.hints_viewed : ""} ${a.solution_viewed ? "solution" : ""}</td></tr>`).join("")}</table>` : `<div class="meta">No attempts yet.</div>`}`;
+}
+
+function saveBtn(q) {
+  return `<button class="save ${q.saved ? "on" : ""}" id="b-save" data-q="${esc(q.id)}" data-on="${q.saved ? 1 : ""}" title="Keep this question in your saved list (Bank, Status: saved)">${q.saved ? "&#9733; Saved" : "&#9734; Save"}</button>`;
+}
+async function toggleSave(t) {
+  const on = !t.dataset.on, id = t.dataset.q;
+  try { await api(`/api/questions/${id}/save`, { body: { on } }); } catch (e) { return alert(e.message); }
+  t.outerHTML = saveBtn({ id, saved: on });
+  if (S.q && S.q.id === id) S.q.saved = on;
+  const x = S.state && S.state.questions.find(q => q.id === id); if (x) x.saved = on;
+}
+
+async function doJob(path, label, then) {
+  S.busy = true; S.jobLog = [`> ${label}`]; renderContent();
+  const logEl = () => $("#log");
+  try {
+    const { job } = await api(path, { method: "POST" });
+    const j = await runJob(job, lines => { S.jobLog.push(...lines); const l = logEl(); if (l) { l.textContent = S.jobLog.join("\n"); l.scrollTop = l.scrollHeight; } });
+    if (j.status === "error") S.jobLog.push("!! job failed");
+    if (then) then(j);
+  } catch (e) { S.jobLog.push("!! " + e.message); }
+  S.busy = false;
+  await refresh();
+  if (S.q && S.q.id === S.sel) { try { S.q = await api("/api/questions/" + S.sel); } catch (e) {} }
+  renderContent();
+  const l = logEl(); if (l) l.scrollTop = l.scrollHeight;
+}
+
+// ---------------------------------------------------------------- exam
+const examMin = e => `${Math.round(e.elapsed_s / 60)} of ${e.minutes} min`;
+function examTable(list) {
+  if (!list.length) return `<div class="meta">No exams taken yet.</div>`;
+  const top = {}; list.forEach(e => { if (!top[e.set] || e.pct > top[e.set].pct) top[e.set] = e; });
+  return `<table><tr><th>When</th><th>Exam</th><th>Score</th><th>Time</th><th>Result</th><th></th></tr>${list.slice().reverse().map(e => `<tr class="rowlink" data-exam="${esc(e.exam_id)}">
+    <td>${esc(fmtTime(e.ts))}</td><td>${esc(e.title || e.set)}</td><td>${e.score}/${e.max} (${e.pct}%)${top[e.set] === e ? ` <span class="badge info">best</span>` : ""}</td><td>${examMin(e)}</td>
+    <td><span class="badge ${e.passed ? "ok" : "bad"}">${e.passed ? "pass" : "fail"}</span></td><td><button data-exam="${esc(e.exam_id)}">Open report</button></td></tr>`).join("")}</table>`;
+}
+function renderExam() {
+  const c = $("#content"), st = S.state;
+  if (S.report && !S.examBusy && !(st && st.exam)) return renderReport(c, S.report);
+  if (!(st && st.exam) || S.examBusy) c.dataset.run = "";
+  if (!st) { c.innerHTML = `<div class="err">Server unreachable.</div>`; return; }
+  const ex = st.exam;
+  if (S.examBusy || (!ex && S.examLog.length)) {
+    c.innerHTML = `<h1>Exam</h1><div class="meta">${S.examBusy ? "Working... do not close this page." : ""}</div><div class="log" id="elog" style="max-height:480px">${esc(S.examLog.join("\n"))}</div>`;
+    const l = $("#elog"); if (l) l.scrollTop = l.scrollHeight; return;
+  }
+  if (ex) return renderExamRunning(c, ex, st);
+  c.innerHTML = `<h1>Exam</h1><div class="meta">Pick a set. Starting sets up every question at once and starts the countdown. Hints, solutions and per-question grading are disabled; grading happens once on submit. Pass line: ${st.pass_pct}%.</div>
+    ${st.exam_sets.length ? st.exam_sets.map(s => `<div class="box"><b>${esc(s.title)}</b> <span class="mono" style="color:var(--dim)">(${esc(s.id)})</span><br>
+      ${s.available.length} questions available &middot; ${s.minutes} min
+      ${s.best ? `&middot; <b style="color:${s.best.passed ? "var(--ok)" : "var(--warn)"}">best ${s.best.pct}%</b> in ${s.best.taken} ${s.best.taken === 1 ? "try" : "tries"}` : ""}
+      ${s.missing.length ? `<div class="meta">Skipping not yet written: ${esc(s.missing.join(", "))}</div>` : ""}
+      <div class="actions"><button class="primary start-exam" data-set="${esc(s.id)}" ${s.available.length ? "" : "disabled"}>Start</button></div></div>`).join("") : `<div class="empty">No exam sets in exams/*.txt</div>`}
+    <div class="meta">${st.questions.filter(q => q.is_setup).length} questions are set up in the cluster now. On a small machine, clean up first: <button data-view="cluster">Memory and clean up</button></div>
+    <h2>Your past exams</h2><div id="exam-hist">${S.exams ? examTable(S.exams) : ""}</div>`;
+  api("/api/exams").then(x => { S.exams = x; const h = $("#exam-hist"); if (h) h.innerHTML = examTable(x); }).catch(() => {});
+}
+async function renderExamRunning(c, ex, st) {
+  if (!S.examSel || !ex.questions.includes(S.examSel)) S.examSel = ex.questions[0];
+  const sel = S.examSel, flags = ex.flags || [], i = ex.questions.indexOf(sel);
+  const key = JSON.stringify([ex.exam_id, sel, flags]);
+  if (c.dataset.run === key && $("#examq") && $("#examq").innerHTML) return;   // unchanged: keep scroll position and text selection
+  c.dataset.run = key;
+  c.innerHTML = `<h1>${esc(ex.title)}</h1><div class="meta">${ex.questions.length} questions. Work in your terminal; grading happens when you submit.</div>
+    <div class="actions">${ex.questions.map(id => `<button class="exam-q ${id === sel ? "active" : ""}" data-q="${esc(id)}">${esc(id)}${flags.includes(id) ? `<span class="fl">&#9873;</span>` : ""}</button>`).join("")}</div>
+    <div class="actions"><button class="exam-q" data-q="${esc(ex.questions[i - 1] || "")}" ${i ? "" : "disabled"}>&#8592; Previous</button>
+      <button class="exam-q primary" data-q="${esc(ex.questions[i + 1] || "")}" ${i < ex.questions.length - 1 ? "" : "disabled"}>Next &#8594;</button>
+      <button class="flag ${flags.includes(sel) ? "on" : ""}" id="b-flag" title="Mark it to come back to before you submit">&#9873; ${flags.includes(sel) ? "Flagged" : "Flag for review"}</button>
+      <span id="examsave"></span></div>
+    <div id="examq"></div>
+    <div class="actions"><button class="primary" id="b-submit-exam">Submit exam</button><button class="danger" id="b-abandon">Abandon exam</button></div>`;
+  let q; try { q = await api("/api/questions/" + encodeURIComponent(sel)); } catch (e) { q = null; }
+  const box = $("#examq"); if (!box || S.examSel !== sel) return;
+  if (!q) { c.dataset.run = ""; box.innerHTML = `<div class="err">Could not load question.</div>`; return; }
+  $("#examsave").innerHTML = saveBtn(q);
+  box.innerHTML = `<h2>${esc(q.id)} &mdash; ${esc(q.title)} <span class="chip">${q.weight} pts</span></h2>
+    <div class="box">${copyRow("course files", q.course_dir)}</div>
+    <div class="task box">${md(q.task)}</div>`;
+}
+// ---------------------------------------------------------------- exam report
+async function openReport(id) {
+  S.view = "exam"; S.report = { loading: true, exam_id: id }; $("#content").dataset.rep = "";
+  setHash("#exam/" + id); renderContent();
+  let r; try { r = await api("/api/exams/" + encodeURIComponent(id)); } catch (e) { r = { error: e.message, exam_id: id }; }
+  if (S.report && S.report.exam_id === id) { S.report = r; renderContent(); $("#content").scrollTop = 0; }
+}
+const VERB = { added: "you created", changed: "you changed", removed: "you deleted", recreated: "you recreated", written: "you wrote" };
+function answerHtml(x) {
+  const name = x.type === "file" ? `File <b class="mono">${esc(x.name)}</b>` : `${esc(x.kind)} <b class="mono">${esc(x.name)}</b>${x.ns ? ` <small>in ${esc(x.ns)}</small>` : ""}`;
+  const body = x.diff ? x.diff.split("\n").map(l => `<span class="${l[0] === "+" ? "add" : l[0] === "-" ? "del" : l[0] === "@" ? "hunk" : ""}">${esc(l)}</span>`).join("\n") : esc(x.text || "(empty)");
+  return `<details class="ans"><summary>${name} <span class="badge">${VERB[x.status] || x.status}</span></summary><pre>${body}</pre>
+    ${x.diff ? `<details class="ans" style="border:0"><summary>Full text</summary><pre>${esc(x.text)}</pre></details>` : ""}</details>`;
+}
+function reportRow(x, note) {
+  const bad = x.checks.filter(k => !k.passed), good = x.checks.filter(k => k.passed), lost = x.max - x.score;
+  const pods = (x.pods || []).filter(p => p.why || !/^(Running|Succeeded)$/.test(p.phase));
+  return `<details class="rq"><summary><b class="mono">${esc(x.qid)}</b><span class="ttl">${esc(x.title)}${x.flagged ? ` <span style="color:var(--warn)" title="You flagged this">&#9873;</span>` : ""}</span>
+      ${x.attempted === false ? `<span class="badge warn">no answer found</span>` : ""}${lost ? `<span class="badge bad">-${lost}</span>` : ""}<span class="badge ${lost ? "" : "ok"}">${x.score}/${x.max} &middot; ${x.pct}%</span><a href="#${esc(x.qid)}" target="_blank" rel="noopener" title="Open ${esc(x.qid)} in Practice in a new tab">Practise &#8599;</a></summary>
+    <div class="in">
+    ${note ? `<h3>Review</h3><div class="task">${md(note)}</div>` : ""}
+    ${bad.length ? `<h3>What went wrong</h3>${bad.map(k => `<div class="check bad"><b>&#10008;</b> ${esc(k.name)} <small>(${k.weight || 1} ${(k.weight || 1) === 1 ? "point" : "points"})</small></div>${k.detail ? `<div class="found">Grader found: ${esc(k.detail)}</div>` : ""}`).join("")}` : ""}
+    ${good.length ? `<h3>What was right</h3>${good.map(k => `<div class="check ok"><b>&#10004;</b> ${esc(k.name)}</div>`).join("")}` : ""}
+    ${pods.length ? `<h3>Pods with problems when you submitted</h3>${pods.map(p => `<div class="check"><span class="mono">${esc(p.name)}</span> ${esc(p.phase)}, ready ${esc(p.ready)}, ${p.restarts} restarts${p.why ? ": " + esc(p.why) : ""}</div>`).join("")}` : ""}
+    <h3>Your answer</h3>${x.changes === null ? `<div class="meta">Not captured.</div>` : x.changes.length ? x.changes.map(answerHtml).join("") : `<div class="meta">Nothing was created or changed for this question${x.score ? "; the points come from things that were already in place" : ""}.</div>`}
+    <h3>Reference solution</h3><div class="task">${md(x.solution)}</div>
+    <details class="ans"><summary>Show the task</summary><div class="task" style="padding:4px 14px">${md(x.task)}</div></details>
+    <div class="actions"><a class="btn" href="#${esc(x.qid)}" target="_blank" rel="noopener">Practise ${esc(x.qid)} again &#8599;</a></div></div></details>`;
+}
+function renderReport(c, r) {
+  if (c.dataset.rep === r.exam_id && $("#r-back")) return;   // already on screen: keep opened sections
+  const back = `<button id="r-back">&#8592; All exams</button>`;
+  if (r.loading || r.error) { c.innerHTML = `<div class="actions">${back}</div><div class="${r.error ? "err" : "empty"}">${esc(r.error || "Loading report...")}</div>`; return; }
+  c.dataset.rep = r.exam_id;
+  const full = r.rows.filter(x => x.pct === 100), none = r.rows.filter(x => x.attempted === false && x.pct < 100), part = r.rows.filter(x => x.pct < 100 && x.attempted !== false);
+  const pts = a => a.reduce((n, x) => n + x.max - x.score, 0), need = Math.ceil(r.max * r.pass_pct / 100) - r.score;
+  const row = (n, a, txt) => a.length ? `<tr><td><b>${n}</b></td><td>${a.length}</td><td>${pts(a) || "-"}</td><td>${a.map(x => `<a href="#" data-jump="${esc(x.qid)}">${esc(x.qid)}</a>`).join(" ")}</td></tr>` : "";
+  c.innerHTML = `<div class="actions">${back}</div><h1>${esc(r.title || r.set)}</h1><div class="meta">${esc(fmtTime(r.started))} &middot; took ${examMin(r)}</div>
+    <div class="box"><div class="score" style="color:${r.passed ? "var(--ok)" : "var(--bad)"}">${r.pct}% &mdash; ${r.passed ? "PASS" : "FAIL"}</div>
+      <div class="meta">${r.score}/${r.max} points, pass line ${r.pass_pct}%${need > 0 ? `. You were ${need} points short.` : ""}</div></div>
+    ${r.note ? `<div class="box meta">${esc(r.note)}</div>` : ""}
+    ${r.review && r.review.overall ? `<h2>Review</h2><div class="task box">${md(r.review.overall)}</div>` : ""}
+    <h2>Where the points went</h2><table><tr><th></th><th>Questions</th><th>Points lost</th><th></th></tr>${row("Fully correct", full)}${row("Partly wrong", part)}${row("No answer found", none)}</table>
+    <h2>By exam domain, weakest first</h2><table>${r.domains.map(d => `<tr><td>${esc(d.name)}</td><td style="width:35%"><div class="bar"><i style="width:${d.pct}%;background:${d.pct >= r.pass_pct ? "var(--ok)" : "var(--bad)"}"></i></div></td><td>${d.pct}% (${d.score}/${d.max})</td></tr>`).join("")}</table>
+    <h2>Question by question</h2><div class="actions"><button id="r-open">Open all</button><button id="r-close">Close all</button></div>
+    ${r.rows.map(x => reportRow(x, r.review && r.review.questions && r.review.questions[x.qid]).replace('<details class="rq">', `<details class="rq" id="r-${esc(x.qid)}">`)).join("")}`;
+}
+document.addEventListener("click", ev => {
+  const a = ev.target.closest("[data-jump]");
+  if (a) { ev.preventDefault(); const d = document.getElementById("r-" + a.dataset.jump); if (d) { d.open = true; d.scrollIntoView({ block: "start" }); } }
+});
+
+// ---------------------------------------------------------------- cluster: memory + clean up
+const mb = x => x >= 1024 ? (x / 1024).toFixed(1) + " GB" : Math.round(x) + " MB";
+async function renderCluster() {
+  const c = $("#content");
+  if (S.busy) { c.innerHTML = `<h1>Cluster</h1><div class="meta">Cleaning up...</div><div class="log" id="log" style="max-height:480px">${esc(S.cleanLog.join("\n"))}</div>`; return; }
+  if (!S.usage) {
+    c.innerHTML = `<h1>Cluster</h1><div class="empty">Measuring... this can take up to a minute when the cluster is busy.</div>`;
+    try { S.usage = await api("/api/usage"); } catch (e) { S.usage = null; if (S.view === "cluster") c.innerHTML = `<h1>Cluster</h1><div class="err">${esc(e.message)}</div><div class="actions"><button id="b-usage">Try again</button></div>`; return; }
+    if (S.view !== "cluster") return;
+  }
+  const u = S.usage, exam = S.state && S.state.exam, tot = u.docker_mib || 1, used = u.containers.reduce((n, x) => n + x.mib, 0);
+  c.innerHTML = `<h1>Cluster</h1>
+    <div class="box"><b>${u.pods} pods in ${u.questions.length} questions ${u.partial && !u.mib ? "" : `use ${u.partial ? "at least " : ""}${mb(u.mib)}`}</b>
+      <div class="meta">${used ? `Docker containers together use ${mb(used)} of the ${mb(tot)} Docker has.` : "Docker did not report container memory in time; try Measure again."}${u.partial ? " A node was too busy to report its memory." : ""}</div>
+      <div class="actions"><button class="danger" data-clean="" ${u.questions.length && !exam ? "" : "disabled"}>Delete all question namespaces</button><button id="b-usage">Measure again</button></div>
+      <div class="meta">${exam ? "Not available while an exam is running." : "Deletes the pods and everything else in those namespaces. Your files in course/, scores, saved questions and exam reports are kept. Use Set up to start a question again."}</div>
+      ${S.cleanLog.length ? `<div class="log">${esc(S.cleanLog.join("\n"))}</div>` : ""}</div>
+    <h2>Questions in the cluster</h2>${u.questions.length ? `<table><tr><th>Question</th><th>Namespaces</th><th>Pods</th><th>Memory</th><th></th></tr>${u.questions.map(q => `<tr><td><b class="mono">${esc(q.qid)}</b> ${esc(q.title)}</td><td class="mono">${esc(q.namespaces.join(", "))}</td><td>${q.pods}</td><td>${q.known ? mb(q.mib) : "unknown"}</td>
+      <td><button data-clean="${esc(q.qid)}" ${exam ? "disabled" : ""}>Delete</button></td></tr>`).join("")}</table>` : `<div class="meta">Nothing is set up.</div>`}
+    <h2>Docker containers</h2><table><tr><th>Container</th><th style="width:40%"></th><th>Memory</th></tr>${u.containers.map(x => `<tr><td class="mono">${esc(x.name)}${x.ours ? "" : ` <span class="badge warn">not part of kube-play</span>`}</td>
+      <td><div class="bar"><i style="width:${Math.min(100, 100 * x.mib / tot)}%;background:var(--accent)"></i></div></td><td>${mb(x.mib)}</td></tr>`).join("")}</table>`;
+}
+async function cleanUp(id) {
+  if (!confirm(id ? `Delete the namespaces of ${id}? What you built there is lost; your files are kept.` : "Delete the namespaces of ALL questions? What you built in the cluster is lost; your files, scores and exam reports are kept.")) return;
+  S.busy = true; S.cleanLog = []; renderCluster();
+  try {
+    const { job } = await api("/api/cleanup", { body: id ? { questions: [id] } : {} });
+    const j = await runJob(job, l => { S.cleanLog.push(...l); if (S.view === "cluster") renderCluster(); });
+    if (j.status === "error") S.cleanLog.push("!! clean up failed");
+  } catch (e) { S.cleanLog.push("!! " + e.message); }
+  S.busy = false; S.usage = null; await refresh(); if (S.view === "cluster") renderCluster();
+}
+async function startExam(set) {
+  S.examBusy = true; S.report = null; S.examLog = [`> starting ${set}`]; S.examSel = null; S.autoSubmitted = false; renderContent();
+  try {
+    const { job } = await api("/api/exam/start", { body: { set } });
+    const j = await runJob(job, lines => { S.examLog.push(...lines); renderContent(); });
+    if (j.status === "error") S.examLog.push("!! exam setup failed");
+    else S.examLog = [];
+  } catch (e) { S.examLog.push("!! " + e.message); }
+  S.examBusy = false; await refresh(); renderContent();
+}
+async function submitExam(auto) {
+  if (S.examBusy) return;
+  let doneId = null;
+  S.examBusy = true; S.examLog = [auto ? "> time is up: auto-submitting" : "> submitting exam"]; renderContent();
+  try {
+    const { job } = await api("/api/exam/submit", { body: {} });
+    const j = await runJob(job, lines => { S.examLog.push(...lines); renderContent(); });
+    if (j.status === "done") { S.examLog = []; doneId = j.result.exam_id; } else S.examLog.push("!! grading failed");
+  } catch (e) { S.examLog.push("!! " + e.message); }
+  S.examBusy = false; await refresh();
+  if (doneId) openReport(doneId); else renderContent();
+}
+
+// ---------------------------------------------------------------- progress
+async function renderProgress() {
+  const c = $("#content"); c.innerHTML = `<div class="empty">Loading...</div>`;
+  let st, ex; try { [st, ex] = await Promise.all([api("/api/stats"), api("/api/exams")]); } catch (e) { c.innerHTML = `<div class="err">${esc(e.message)}</div>`; return; }
+  if (S.view !== "progress") return;
+  c.innerHTML = `<h1>Progress</h1><div class="meta">${st.attempts} attempts &middot; tried ${st.questions_tried}/${st.questions_total} &middot; passed ${st.questions_passed}</div>
+    <div class="box">Tip: ask Claude to run the <b>ckad-trainer</b> skill to generate drills for your weak topics.</div>
+    <h2>Exam domains</h2><table><tr><th>Domain</th><th>Exam weight</th><th>In bank</th><th>Tried</th><th>Attempts</th><th style="width:30%">Best score, average</th></tr>${st.domains.map(d => `<tr>
+      <td><b>${esc(d.name)}</b></td><td>${d.weight}%</td><td>${d.questions}</td><td>${d.tried}/${d.questions}</td><td>${d.attempts}</td>
+      <td><div class="bar"><i style="width:${d.avg_pct}%;background:${d.avg_pct >= 66 ? "var(--ok)" : "var(--bad)"}"></i></div>${d.attempts ? d.avg_pct + "%" : "-"}</td></tr>`).join("")}</table>
+    <h2>Topics, weakest first</h2>
+    ${st.topics.length ? `<table><tr><th>Topic</th><th>Best score, average</th><th>Attempts</th><th>First-try fails</th><th>Assisted</th><th>Top failed checks</th></tr>${st.topics.map(t => `<tr>
+      <td><b>${esc(t.topic)}</b></td><td style="width:140px"><div class="bar"><i style="width:${t.avg_pct}%;background:${t.avg_pct >= 66 ? "var(--ok)" : "var(--bad)"}"></i></div>${t.avg_pct}%</td>
+      <td>${t.attempts}</td><td>${t.first_try_fail}</td><td>${t.assisted}</td>
+      <td>${t.failed_checks.slice(0, 3).map(([n, k]) => `<div class="check bad"><b>&#10008;</b> ${esc(n)} <small>x${k}</small></div>`).join("") || "-"}</td></tr>`).join("")}</table>` : `<div class="meta">No attempts yet.</div>`}
+    <h2>Not practised yet</h2><div>${st.untried_topics.map(t => `<span class="chip">${esc(t)}</span>`).join("") || `<span class="meta">Everything has been tried.</span>`}</div>
+    <h2>Exam history</h2>${examTable(ex)}`;
+}
+
+// ---------------------------------------------------------------- dispatch
+function syncTerm() {   // the terminal is always docked under Practice and Exam; hidden (session kept) elsewhere
+  const want = S.view === "practice" || (S.view === "exam" && !S.report);
+  if (!TERM_TOKEN) {
+    $("#termpanel").hidden = !want;
+    if (want) { termStatus("unavailable", "bad"); $("#term-note").hidden = false;
+      $("#term-note").innerHTML = TERM_STALE
+        ? "<span>This dashboard server was started before the terminal existed. Stop it (Ctrl-C) and run <code>./kp dashboard</code> again, then reload.</span>"
+        : RAW_TOKEN ? "<span>The terminal script failed to load. Reload the page; if it persists, restart <code>./kp dashboard</code>.</span>"
+        : "<span>The terminal is disabled (<code>--no-terminal</code>).</span>"; }
+    return;
+  }
+  if (want) { if (!T.shown) openTerminal(); } else if (T.shown) showTerm(false);
+}
+function renderContent() {
+  if (!(S.view === "exam" && S.report)) $("#content").dataset.rep = "";
+  if (S.view !== "exam") $("#content").dataset.run = "";
+  renderTop(); renderSide(); syncTerm();
+  if (S.view === "bank") renderBank();
+  else if (S.view === "practice") renderPractice();
+  else if (S.view === "exam") renderExam();
+  else if (S.view === "cluster") renderCluster();
+  else renderProgress();
+}
+function setView(v) {
+  S.view = v; S.report = null;
+  if (v === "exam" || v === "progress" || v === "cluster") setHash("#" + v);
+  if (v === "bank") setHash(bankHash()); else if (v === "practice" && S.sel) setHash("#" + S.sel);
+  renderContent(); if (v !== "progress") refresh(); }
+
+document.addEventListener("click", async ev => {
+  const t = ev.target.closest("button, .qitem, .qcard, .rowlink"); if (!t) return;
+  if (t.dataset.exam) return openReport(t.dataset.exam);
+  if (t.dataset.clean !== undefined) return cleanUp(t.dataset.clean);
+  if (t.dataset.view) return setView(t.dataset.view);
+  if (t.dataset.f) return bankFilterClick(t);
+  if (t.id === "b-clear") { S.F = { domain: "", tags: [], diff: [], mixed: false, status: "all", q: "" }; return bankChanged(); }
+  if (t.id === "b-random") return randomOne();
+  if (t.classList.contains("qitem") || t.classList.contains("qcard")) return selectQ(t.dataset.q);
+  if (t.classList.contains("copy") || t.classList.contains("copy-text")) {
+    await copyText(t.dataset.text ?? t.parentElement.querySelector("code").textContent);
+    const old = t.textContent; t.textContent = "copied"; setTimeout(() => t.textContent = old, 1000); return;
+  }
+  if (t.classList.contains("start-exam")) return startExam(t.dataset.set);
+  if (t.classList.contains("exam-q")) { S.examSel = t.dataset.q; return renderContent(); }
+  const id = S.sel;
+  switch (t.id) {
+    case "b-setup": return doJob(`/api/questions/${id}/setup`, "set up " + id);
+    case "b-reset": if (confirm("Reset " + id + "? Deletes its namespaces and course files.")) doJob(`/api/questions/${id}/reset`, "reset " + id); return;
+    case "b-verify": return doJob(`/api/questions/${id}/verify`, "grade " + id, j => { if (j.status === "done") S.lastResult = j.result; });
+    case "b-hint": try { const h = await api(`/api/questions/${id}/hint`, { method: "POST" }); S.q.hints_revealed = h.hints_revealed; } catch (e) { alert(e.message); } return renderContent();
+    case "b-sol":
+      if (!S.q.solved && !S.q.solution_viewed && !confirm("Show the solution? This is recorded in your stats as assisted.")) return;
+      try { S.solution = (await api(`/api/questions/${id}/solution`)).solution; S.q = await api("/api/questions/" + id); } catch (e) { alert(e.message); }
+      return renderContent();
+    case "b-term": return openTerminal("cd " + shQuote(S.q.course_dir));
+    case "b-save": return toggleSave(t);
+    case "b-flag": {
+      const ex = S.state.exam, on = !(ex.flags || []).includes(S.examSel);
+      try { ex.flags = (await api("/api/exam/flag", { body: { qid: S.examSel, on } })).flags; } catch (e) { alert(e.message); }
+      return renderContent();
+    }
+    case "b-submit-exam": { const f = (S.state.exam && S.state.exam.flags) || [];
+      if (confirm((f.length ? `You still have ${f.length} flagged: ${f.join(", ")}.\n` : "") + "Submit the exam for grading?")) submitExam(false); return; }
+    case "b-usage": S.usage = null; return renderCluster();
+    case "r-back": S.report = null; setHash("#exam"); return renderContent();
+    case "r-open": case "r-close": document.querySelectorAll(".rq").forEach(d => d.open = t.id === "r-open"); return;
+    case "b-abandon": if (confirm("Abandon the exam? Nothing is recorded.")) { try { await api("/api/exam/abandon", { body: {} }); } catch (e) { alert(e.message); } await refresh(); renderContent(); } return;
+  }
+});
+
+async function copyText(text) {
+  try { await navigator.clipboard.writeText(text); } catch (e) {
+    const ta = document.createElement("textarea"); ta.value = text; document.body.appendChild(ta); ta.select(); document.execCommand("copy"); ta.remove();
+  }
+}
+// Click any highlighted name in a task, hint or solution (namespace, Pod, label, path...) to copy it.
+document.addEventListener("click", async ev => {
+  const el = ev.target.closest(".task code, .hint code");
+  if (!el || el.closest("pre") || el.closest("a")) return;
+  if (String(getSelection())) return;   // the user is selecting part of the text by hand
+  await copyText(el.textContent);
+  const tip = $("#copytip"), r = el.getClientRects()[0];
+  tip.textContent = "Copied"; tip.style.left = Math.max(40, r.left + r.width / 2) + "px"; tip.style.top = Math.max(28, r.top - 4) + "px"; tip.hidden = false;
+  el.classList.add("done"); clearTimeout(tip.tmr);
+  tip.tmr = setTimeout(() => { tip.hidden = true; document.querySelectorAll("code.done").forEach(x => x.classList.remove("done")); }, 900);
+  if (T.shown && T.term) T.term.focus();   // ready to paste
+});
+document.addEventListener("mouseover", ev => { const el = ev.target.closest(".task code, .hint code"); if (el && !el.closest("pre") && !el.title) el.title = "Click to copy"; });
+
+// Notes: a small scratchpad, autosaved to localStorage.
+(() => {
+  const box = $("#notes"), ta = $("#notes-text"), btn = $("#notes-btn"), saved = $("#notes-saved");
+  try { ta.value = localStorage.getItem("kp-notes") || ""; } catch (e) { /* ignore */ }
+  try { const h = localStorage.getItem("kp-notes-h"); if (h) ta.style.height = h; } catch (e) { /* ignore */ }
+  let tmr;
+  const save = () => { try { localStorage.setItem("kp-notes", ta.value); saved.textContent = "saved"; } catch (e) { saved.textContent = "not saved"; } };
+  ta.addEventListener("input", () => { saved.textContent = ""; clearTimeout(tmr); tmr = setTimeout(save, 300); });
+  new ResizeObserver(() => { if (!box.hidden) try { localStorage.setItem("kp-notes-h", ta.style.height || ""); } catch (e) { /* ignore */ } }).observe(ta);
+  const show = on => { box.hidden = !on; btn.classList.toggle("active", on); btn.setAttribute("aria-expanded", on);
+    if (on) { saved.textContent = ""; ta.focus(); } else { clearTimeout(tmr); save(); } };
+  btn.addEventListener("click", () => show(box.hidden));
+  $("#notes-close").addEventListener("click", () => { show(false); btn.focus(); });
+  box.addEventListener("keydown", ev => { if (ev.key === "Escape") { show(false); btn.focus(); } });
+  $("#notes-clear").addEventListener("click", () => { if (ta.value && confirm("Clear all notes?")) { ta.value = ""; save(); ta.focus(); } });
+  $("#notes-copy").addEventListener("click", async ev => {
+    const b = ev.currentTarget;
+    try { await navigator.clipboard.writeText(ta.value); } catch (e) { ta.select(); document.execCommand("copy"); }
+    b.textContent = "copied"; setTimeout(() => b.textContent = "Copy", 1000);
+  });
+  window.addEventListener("beforeunload", () => { clearTimeout(tmr); save(); });
+})();
+
+refresh().then(applyHash);
+setInterval(() => { if (!S.busy && !S.examBusy && !document.hidden) refresh(); }, 10000);
+</script>
+</body>
+</html>

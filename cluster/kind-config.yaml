@@ -1,0 +1,17 @@
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+name: ckad
+nodes:
+  - role: control-plane
+    extraPortMappings:
+      # NodePort questions: reachable from your Mac on localhost:<port>
+      - containerPort: 30180
+        hostPort: 30180
+      - containerPort: 30280
+        hostPort: 30280
+  - role: worker
+  - role: worker
+containerdConfigPatches:
+  - |-
+    [plugins."io.containerd.grpc.v1.cri".registry]
+      config_path = "/etc/containerd/certs.d"

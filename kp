@@ -1,0 +1,235 @@
+#!/usr/bin/env python3
+"""kp — kube-play CLI.
+
+  ./kp cluster up|down|delete|status   manage the kind practice cluster
+  ./kp list [--domain D] [--tag T] [--difficulty L] [--mixed] [--status S]   filter the bank
+  ./kp random [same filters]           pick one random matching question
+  ./kp show q03                        print a question
+  ./kp setup q03 | ./kp check q03 | ./kp reset q03
+  ./kp hint q03                        reveal the next hint (recorded)
+  ./kp solution q03                    show the reference solution (recorded unless solved since setup)
+  ./kp stats                           weak-topic report (used by the trainer skill)
+  ./kp usage                           pods and memory per question, memory per container
+  ./kp cleanup [q03 ...] [-y]          delete question namespaces to free memory (keeps files and scores)
+  ./kp selftest [q03 ...]              prove each verifier: fails on fresh setup, passes after solution.sh
+  ./kp dashboard [--port 8800] [--no-terminal]   start the web dashboard
+"""
+import sys
+
+if sys.version_info < (3, 10):
+    sys.exit("kube-play needs Python 3.10 or newer, this is " + sys.version.split()[0])
+
+import argparse
+import subprocess
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent
+sys.path.insert(0, str(ROOT / "engine"))
+import core  # noqa: E402
+
+
+def cmd_cluster(a):
+    if a.action == "up":
+        sys.exit(subprocess.call([str(ROOT / "cluster/up.sh")]))
+    if a.action == "down":
+        sys.exit(subprocess.call([str(ROOT / "cluster/down.sh")]))
+    if a.action == "delete":
+        sys.exit(subprocess.call([str(ROOT / "cluster/down.sh"), "--delete"]))
+    st = core.cluster_status()
+    if not st["ok"]:
+        print(f"cluster NOT reachable (context {st['context']}): {st['error']}\nRun: ./kp cluster up")
+        sys.exit(1)
+    for n in st["nodes"]:
+        print(f"  {n['name']:24} {'Ready' if n['ready'] else 'NotReady':9} {n['version']}")
+
+
+SHORT = {"design-build": "BLD", "deployment": "DEP", "observability": "OBS", "config-security": "CFG", "networking": "NET"}
+
+
+def _filtered(a):
+    qs = core.load_questions()
+    st = core.stats()
+    out = []
+    for q in qs.values():
+        if a.domain and a.domain not in q.domains:
+            continue
+        if a.tag and not all(t in q.topics for t in a.tag):
+            continue
+        if a.difficulty and q.difficulty != a.difficulty:
+            continue
+        if a.mixed and not q.mixed:
+            continue
+        if a.status:
+            best = st["best"].get(q.id)
+            ok = {"untried": best is None,
+                  "failed": best is not None and not best["passed"],
+                  "passed": best is not None and best["passed"]}[a.status]
+            if not ok:
+                continue
+        out.append(q)
+    return out, st
+
+
+def cmd_list(a):
+    qs, st = _filtered(a)
+    for q in qs:
+        b = st["best"].get(q.id)
+        mark = "✔" if b and b["passed"] else (f"{b['pct']:3d}%" if b else "  · ")
+        doms = ",".join(SHORT[d] for d in q.domains)
+        print(f"{mark:>5}  {q.id}  {q.title:48} [{q.difficulty}]{' M' if q.mixed else '  '} {doms:15} {', '.join(q.topics)}")
+    print(f"\n{len(qs)} question(s)   domains: " + " ".join(f"{v}={k}" for k, v in SHORT.items()), file=sys.stderr)
+
+
+def cmd_random(a):
+    import random
+    qs, _ = _filtered(a)
+    if not qs:
+        print("no questions match those filters")
+        sys.exit(1)
+    q = random.choice(qs)
+    print(f"{q.id}  {q.title}")
+
+
+def cmd_show(a):
+    q = core.resolve(a.qid)
+    print(f"{q.id} — {q.title}   ({q.difficulty}, {q.weight} pts, ~{q.minutes} min)")
+    print(f"namespaces: {', '.join(q.namespaces) or '-'}   files: {q.course_dir}\n")
+    print(q.task)
+
+
+def cmd_setup(a):
+    for qid in a.qid:
+        q = core.resolve(qid)
+        if not core.setup(q):
+            sys.exit(1)
+        kc = core.kube_context_status()
+        if kc["ok"]:
+            print(f"\n  kubectl context: {kc['current']} ✔")
+        else:
+            print(f"\n  ⚠ kubectl context is '{kc['current'] or 'unset'}', not {kc['expected']}. Run: kubectl config use-context {kc['expected']}")
+        print(f"  files: {q.course_dir}\n")
+
+
+def cmd_check(a):
+    q = core.resolve(a.qid)
+    r = core.verify(q)
+    sys.exit(0 if r["passed"] else 2)
+
+
+def cmd_reset(a):
+    for qid in a.qid:
+        core.reset(core.resolve(qid))
+
+
+def cmd_usage(a):
+    u = core.usage()
+    print(f"{'question':9} {'pods':>4} {'memory':>9}  namespaces")
+    for r in u["questions"]:
+        print(f"{r['qid']:9} {r['pods']:4d} {r['mib']:6.0f} MB{' ' if r['known'] else '?'} {', '.join(r['namespaces'])}")
+    if u["partial"]:
+        print("(a node did not report its memory in time: numbers are too low)")
+    print(f"{'total':9} {u['pods']:4d} {u['mib']:6.0f} MB\n\nDocker containers (Docker has {u['docker_mib']:.0f} MB in total):")
+    for c in u["containers"]:
+        print(f"  {c['name']:24} {c['mib']:6.0f} MB{'' if c['ours'] else '   (not part of kube-play)'}")
+
+
+def cmd_cleanup(a):
+    if core.session().get("exam"):
+        sys.exit("an exam is running; submit or abandon it first")
+    for x in a.qid:
+        core.resolve(x)
+    if not a.qid and not a.yes:
+        n = len(core.usage()["questions"])
+        if input(f"Delete the namespaces of all {n} questions that are set up? Files and scores are kept. [y/N] ").strip().lower() != "y":
+            sys.exit("cancelled")
+    core.cleanup([core.resolve(x).id for x in a.qid] or None)
+
+
+def cmd_hint(a):
+    q = core.resolve(a.qid)
+    n = core.session().get("hints", {}).get(q.id, 0) + 1
+    hints = q.hints
+    if n > len(hints):
+        print("no more hints")
+        return
+    core.note_hint(q.id, n)
+    print(f"hint {n}/{len(hints)}: {hints[n-1]}")
+
+
+def cmd_solution(a):
+    q = core.resolve(a.qid)
+    if not core.note_solution(q.id):
+        print("(already solved since setup: not recorded as assisted)")
+    print(q.solution)
+
+
+def cmd_stats(a):
+    s = core.stats()
+    print(f"attempts {s['attempts']}   tried {s['questions_tried']}/{s['questions_total']}   passed {s['questions_passed']}\n")
+    print("domains (exam weight):")
+    for d in s["domains"]:
+        print(f"  {d['name']:55} {d['weight']:2d}%  best avg {d['avg_pct']:3d}%  attempts {d['attempts']:3d}  tried {d['tried']}/{d['questions']}")
+    print("\nweakest topics first:")
+    for t in s["topics"]:
+        print(f"  {t['topic']:20} best avg {t['avg_pct']:3d}%  attempts {t['attempts']:2d}  first-try fails {t['first_try_fail']}  assisted {t['assisted']}")
+        for name, n in t["failed_checks"][:3]:
+            print(f"      ✘ {name} (x{n})")
+    if s["untried_topics"]:
+        print("\nnot practised yet:", ", ".join(s["untried_topics"]))
+
+
+def cmd_selftest(a):
+    qs = core.load_questions()
+    targets = [core.resolve(x, qs) for x in a.qid] if a.qid else list(qs.values())
+    report = []
+    for q in targets:
+        print(f"\n===== selftest {q.id}: {q.title}")
+        ok_setup = core.setup(q, log=lambda l: None)
+        fresh = core.verify(q, log=lambda l: None, record=False)
+        solved = core.solve(q, log=lambda l: print("   ", l)) if ok_setup else False
+        after = core.verify(q, log=print, record=False)
+        good = ok_setup and not fresh["passed"] and solved and after["passed"]
+        report.append((q.id, ok_setup, fresh["pct"], solved, after["pct"], good))
+        if not a.keep:
+            core.reset(q, log=lambda l: None)
+    print("\n id    setup  fresh%  solution  solved%  result")
+    for qid, s, f, so, af, g in report:
+        print(f" {qid:5} {'ok' if s else 'FAIL':6} {f:5d}   {'ok' if so else 'FAIL':8}  {af:6d}   {'PASS' if g else 'FAIL'}")
+    sys.exit(0 if all(r[-1] for r in report) else 1)
+
+
+def cmd_dashboard(a):
+    import server
+    server.serve(a.port, terminal=not a.no_terminal)
+
+
+def main():
+    p = argparse.ArgumentParser(prog="kp", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    sp = p.add_subparsers(dest="cmd", required=True)
+    c = sp.add_parser("cluster"); c.add_argument("action", choices=["up", "down", "delete", "status"]); c.set_defaults(f=cmd_cluster)
+    def filters(sub):
+        sub.add_argument("--domain", choices=list(core.DOMAINS))
+        sub.add_argument("--tag", action="append", help="topic tag; repeat to require all")
+        sub.add_argument("--difficulty", choices=["easy", "medium", "hard"])
+        sub.add_argument("--mixed", action="store_true", help="only mixed multi-domain questions")
+        sub.add_argument("--status", choices=["untried", "failed", "passed"])
+    filters(sp.add_parser("list")); sp.choices["list"].set_defaults(f=cmd_list)
+    filters(sp.add_parser("random")); sp.choices["random"].set_defaults(f=cmd_random)
+    for name, fn, many in [("show", cmd_show, False), ("setup", cmd_setup, True), ("check", cmd_check, False),
+                           ("reset", cmd_reset, True), ("hint", cmd_hint, False), ("solution", cmd_solution, False)]:
+        s = sp.add_parser(name); s.add_argument("qid", nargs="+" if many else None); s.set_defaults(f=fn)
+    st = sp.add_parser("selftest"); st.add_argument("qid", nargs="*"); st.add_argument("--keep", action="store_true"); st.set_defaults(f=cmd_selftest)
+    sp.add_parser("usage", help="pods and memory per question").set_defaults(f=cmd_usage)
+    cl = sp.add_parser("cleanup", help="delete question namespaces to free memory (keeps files and scores)")
+    cl.add_argument("qid", nargs="*"); cl.add_argument("-y", "--yes", action="store_true"); cl.set_defaults(f=cmd_cleanup)
+    sp.add_parser("stats").set_defaults(f=cmd_stats)
+    d = sp.add_parser("dashboard"); d.add_argument("--port", type=int, default=8800); d.add_argument("--no-terminal", action="store_true", help="disable the embedded shell endpoint"); d.set_defaults(f=cmd_dashboard)
+    a = p.parse_args()
+    try:
+        a.f(a)
+    except KeyError as e:
+        print(e); sys.exit(1)
+
+
+if __name__ == "__main__":
+    main()

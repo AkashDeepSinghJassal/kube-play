@@ -1,0 +1,10 @@
+exam-ques.txt
+# generated working files / personal progress
+course/
+data/
+charts/repo/
+__pycache__/
+*.pyc
+.DS_Store
+.claude/worktrees/
+private/

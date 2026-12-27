@@ -1,0 +1,22 @@
+# title: CKAD Simulation 1 (core topics)
+# minutes: 120
+q22
+q02
+q09
+q14
+q06
+q18
+q03
+q12
+q08
+q21
+q04
+q17
+q20
+q05
+q15
+q11
+q19
+q16
+q13
+q07
